@@ -631,6 +631,15 @@
   .hw-form textarea{width:100%;min-height:70px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:16px;resize:vertical;margin:4px 0 6px;}
   .eingang .empty{padding:8px 0;font-size:.88rem;}
   .eingang-gesehen{margin-top:10px;}
+  /* Anfrageformular (v153) */
+  .anf-hinweis{font-size:.92rem;color:var(--text);line-height:1.5;margin:4px 0 6px;}
+  .anf-form input[type=tel],.anf-form textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:16px;font-family:inherit;color:var(--text);background:#fff;margin-bottom:14px;}
+  .anf-form textarea{min-height:140px;resize:vertical;line-height:1.45;}
+  .anf-klein{font-size:.8rem;color:var(--muted);margin:-8px 0 12px;line-height:1.4;}
+  .anf-falle{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;}
+  .anf-kopf{font-size:.9rem;color:var(--waldrand);margin-bottom:3px;}
+  .anf-eintrag .hw-text{max-height:12em;overflow:auto;}
+  .hw-meta a{color:var(--waldrand);text-underline-offset:2px;}
   .name-wahl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;}
   .name-wahl button{background:none;border:1px solid var(--stroh);border-radius:16px;padding:6px 14px;font:inherit;font-size:.9rem;color:var(--waldrand);cursor:pointer;}
   .name-erklaerung{font-size:.88rem;color:var(--muted);margin:4px 0 12px;line-height:1.45;}
@@ -1429,7 +1438,7 @@ Keine Internetverbindung — Offline-Modus
 <dt>Lageplan</dt>
 <dd>Alle Bäume auf dem Luftbild. Oben Fläche und Obstart wählen; der Knopf rechts oben in der Karte blendet Ebenen wie Höhenlinien und Flächennamen ein und aus.</dd>
 <dt>Berater</dt>
-<dd>Sechs kurze Fragen – am Ende steht der passende Baum für deinen Garten, mit Genusskalender und Richtpreis. „Merken“ legt Bäume auf deine Merkliste (sie bleibt auf diesem Gerät), „Beratung anfragen“ schreibt eine Mail an den Hof.</dd>
+<dd>Sechs kurze Fragen – am Ende steht der passende Baum für deinen Garten, mit Genusskalender und Richtpreis. „Merken“ legt Bäume auf deine Merkliste (sie bleibt auf diesem Gerät), „Beratung anfragen“ schickt deine Frage direkt an den Hof – wir melden uns bei dir.</dd>
 <dt>Als App aufs Handy</dt>
 <dd>iPhone: in Safari „Teilen“ → „Zum Home-Bildschirm“. Android: in Chrome Menü → „Zum Startbildschirm hinzufügen“.</dd>
 </dl>
@@ -1524,10 +1533,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=152"></script>
-<script src="js/kataster.js?v=152"></script>
-<script src="js/lageplan.js?v=152"></script>
-<script src="js/start.js?v=152"></script>
+<script src="js/kern.js?v=153"></script>
+<script src="js/kataster.js?v=153"></script>
+<script src="js/lageplan.js?v=153"></script>
+<script src="js/start.js?v=153"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1539,11 +1548,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=152"></script>
-<script src="js/shop.js?v=152"></script>
-<script src="js/konfigurator.js?v=152"></script>
-<script src="js/pruefung.js?v=152"></script>
-<script src="js/baumfinder.js?v=152"></script>
-<script src="js/hofsync.js?v=152"></script>
+<script src="js/berater.js?v=153"></script>
+<script src="js/shop.js?v=153"></script>
+<script src="js/konfigurator.js?v=153"></script>
+<script src="js/pruefung.js?v=153"></script>
+<script src="js/baumfinder.js?v=153"></script>
+<script src="js/hofsync.js?v=153"></script>
 </body>
 </html>

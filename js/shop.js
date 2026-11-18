@@ -360,6 +360,15 @@ function anfrageText(a, kf){
 }
 
 function anfrageSenden(qid){
+  /* Anfragen an den Hof gehen seit v153 direkt an den eigenen Server (Eingang + Mail),
+     nicht mehr über die Mail-App. Anfragen an fremde Lieferanten bleiben Mail. */
+  const hof = anfragenAufteilen().find(x => x.qid === qid);
+  if(hof && hof.typ === 'eigen'){
+    const kf = _bestellFeldWerte();
+    const text = anfrageText(hof, kf).split('\r\n').filter(z => !/^(Kontakt|Adresse|E-Mail|Telefon):/.test(z)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    anfrageFormular('bestellung', text, { name:`${kf.vname} ${kf.nname}`.trim(), email:kf.email, telefon:kf.telefon });
+    return;
+  }
   if(!_validateBestellfelder()){ showToast('Bitte alle Pflichtfelder ausfüllen.','error'); return; }
   const a = anfragenAufteilen().find(x => x.qid === qid);
   if(!a){ showToast('Diese Liste ist leer.','error'); return; }
@@ -753,3 +762,70 @@ function handleImportFile(file){
   window.addEventListener('offline', show);
   window.addEventListener('online', ()=>{ hide(); showToast('Internetverbindung wiederhergestellt.','success'); });
 })();
+
+
+/* ---------- Anfrage an den Hof (v153) ----------
+   Besucher schicken Beratungs- und Bestellanfragen direkt an den eigenen Server
+   (aktion=kataster_anfrage): Sie landen im Eingang des Kataster und als Mail bei
+   mail@hendlberghof.at. Vorher öffnete „Anfrage senden“ die Mail-App – ohne
+   eingerichtetes Mailkonto passierte am Handy nichts, und im Kataster kam nichts an.
+   Geht das Senden nicht (offline), bietet die Meldung den Weg per Mail an. */
+let _anfrageOffen = 0;
+function anfrageFormular(art, text, kontakt){
+  kontakt = kontakt || {};
+  _anfrageOffen = Date.now();
+  const mc = document.getElementById('modal-content');
+  mc.innerHTML = `
+    <button class="close" onclick="closeModal()" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+    <h2>${art === 'bestellung' ? 'Anfrage an den Hof' : 'Beratung anfragen'}</h2>
+    <p class="anf-hinweis">Wir melden uns bei dir, meist innerhalb weniger Tage.</p>
+    <form class="login-form anf-form" onsubmit="event.preventDefault();anfrageAbschicken('${art === 'bestellung' ? 'bestellung' : 'beratung'}')">
+      <label for="anf-name">Name</label>
+      <input type="text" id="anf-name" autocomplete="name" value="${escAttr(kontakt.name || '')}" required>
+      <label for="anf-email">E-Mail</label>
+      <input type="email" id="anf-email" autocomplete="email" inputmode="email" value="${escAttr(kontakt.email || '')}">
+      <label for="anf-tel">Telefon</label>
+      <input type="tel" id="anf-tel" autocomplete="tel" value="${escAttr(kontakt.telefon || '')}">
+      <p class="anf-klein">E-Mail oder Telefon genügt.</p>
+      <label for="anf-text">Nachricht</label>
+      <textarea id="anf-text" rows="8">${escHtml(text || '')}</textarea>
+      <div class="anf-falle" aria-hidden="true"><label>Website<input type="text" id="anf-website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="anf-klein">Deine Angaben verwenden wir nur, um deine Anfrage zu beantworten.</p>
+      <div id="anf-fehler" class="login-meldung fehler" style="display:none;"></div>
+      <button type="submit" class="login-senden" id="anf-senden">Senden</button>
+    </form>`;
+  mc.dataset.modalType = 'anfrage';
+  delete mc.dataset.modalId;
+  document.getElementById('overlay').classList.add('open');
+  setTimeout(() => { const f = document.getElementById(kontakt.name ? 'anf-text' : 'anf-name'); if(f) f.focus(); }, 100);
+}
+async function anfrageAbschicken(art){
+  const w = id => ((document.getElementById(id) || {}).value || '');
+  const fehlerEl = document.getElementById('anf-fehler');
+  const knopf = document.getElementById('anf-senden');
+  const zeige = html => { fehlerEl.innerHTML = html; fehlerEl.style.display = 'block'; };
+  const name = w('anf-name').trim(), email = w('anf-email').trim(), telefon = w('anf-tel').trim(), text = w('anf-text').trim();
+  if(!name || (!email && !telefon)){ zeige('Bitte Name und E-Mail oder Telefon angeben.'); return; }
+  fehlerEl.style.display = 'none';
+  knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
+  let status = 0, j = {};
+  try {
+    const r = await fetch(`${HOF_API}?aktion=kataster_anfrage`, { method:'POST', cache:'no-store',
+      headers:{ 'X-Ansatzbuch':'1', 'Content-Type':'application/json' },
+      body:JSON.stringify({ art, name, email, telefon, text, website:w('anf-website'), dauer:Date.now() - _anfrageOffen }) });
+    status = r.status;
+    j = await r.json().catch(() => ({}));
+  } catch(e){ /* offline */ }
+  if(status === 200){
+    document.getElementById('modal-content').innerHTML = `
+      <button class="close" onclick="closeModal()" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+      <h2>Danke!</h2>
+      <p class="anf-hinweis">Deine Anfrage ist beim Hendlberghof angekommen. Wir melden uns bei dir${email ? ` unter ${escHtml(email)}` : telefon ? ` unter ${escHtml(telefon)}` : ''}.</p>
+      <button type="button" class="btn" onclick="closeModal()">Schließen</button>`;
+    return;
+  }
+  knopf.disabled = false; knopf.textContent = 'Senden';
+  const adresse = (typeof getProduktion === 'function' && getProduktion().email) || HOF_EMAIL_STANDARD;
+  const mailto = `mailto:${encodeURIComponent(adresse)}?subject=${encodeURIComponent(art === 'bestellung' ? 'Anfrage Baumbestellung' : 'Beratung Obstbaum')}&body=${encodeURIComponent(`${text}\r\n\r\n${name}\r\n${email}\r\n${telefon}`)}`;
+  zeige(`${escHtml(j.fehler || 'Das hat nicht geklappt – vielleicht keine Verbindung.')} <a href="${escAttr(mailto)}">Stattdessen per Mail schicken</a>`);
+}

@@ -719,11 +719,10 @@ function bfZusammenfassung(){
   return { erg, text:z.join('\r\n') };
 }
 
+/* Seit v153 über das Anfrageformular an den eigenen Server statt über die Mail-App. */
 function bfBeratungAnfragen(){
-  const adresse = getProduktion().email || HOF_EMAIL_STANDARD;
   const z = bfZusammenfassung();
-  const text = `Hallo,\r\n\r\nich hätte gern eine Beratung zu einem Obstbaum.\r\n\r\n${z.text}\r\n\r\nMeine Fragen:\r\n\r\n`;
-  window.location.href = `mailto:${encodeURIComponent(adresse)}?subject=${encodeURIComponent('Beratung Obstbaum')}&body=${encodeURIComponent(text)}`;
+  anfrageFormular('beratung', `Ich hätte gern eine Beratung zu einem Obstbaum.\n\n${z.text.replace(/\r\n/g, '\n')}\n\nMeine Fragen:\n`);
 }
 
 /* ---------- PDF ---------- */

@@ -63,6 +63,7 @@ const HOF_FAECHER = [
   _hofState('_pinFmt', 'kataster_einstellung', 'wert'),
   _hofState('merklisten', 'kataster_merkliste', 'map', {privat: true}),
   _hofState('bestellungen', 'kataster_bestellung', 'liste', {feld: 'id', privat: true}),
+  _hofState('anfragen', 'kataster_anfrage', 'map', {privat: true}),       /* v153: Kundenanfragen, nur Admin */
   _hofState('hinweise', 'kataster_hinweis', 'map', {privat: true}),       /* v152 */
   _hofState('protokoll', 'kataster_protokoll', 'map', {privat: true}),    /* v152 */
   _hofPruef('liste', 'kataster_pruefliste', 'map'),
@@ -334,7 +335,8 @@ function _hofRolleSetzen(rolle, still){
   if(vorher === 'admin' && typeof state !== 'undefined' && state){
     state.bestellungen = [];
     state.merklisten = {};
-    Object.keys(_hofBasis.eintraege).forEach(sk => { if(/^kataster_(bestellung|merkliste)\|/.test(sk)) delete _hofBasis.eintraege[sk]; });
+    state.anfragen = {};
+    Object.keys(_hofBasis.eintraege).forEach(sk => { if(/^kataster_(bestellung|merkliste|anfrage)\|/.test(sk)) delete _hofBasis.eintraege[sk]; });
     _hofBasisMerken();
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){}
   }

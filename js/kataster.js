@@ -2614,9 +2614,24 @@ function eingangNeu(){
 function eingangBereit(){
   return typeof pruefUebernahmeBereit === 'function' && typeof pruefung !== 'undefined' && pruefung ? pruefUebernahmeBereit().length : 0;
 }
+function offeneAnfragen(){
+  return Object.entries(state.anfragen || {})
+    .filter(([, a]) => a && !a.erledigt)
+    .map(([key, a]) => Object.assign({ key }, a))
+    .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+}
+function anfrageErledigt(key){
+  const a = (state.anfragen || {})[key];
+  if(!a) return;
+  state.anfragen[key] = Object.assign({}, a, { erledigt:{ zeit:new Date().toISOString(), von:(typeof hofWer === 'function' ? hofWer() : '') } });
+  saveState();
+  setUndo('anfrage', { key, vorher:a }, 'Anfrage erledigt');
+  if(_katArt === '__eingang') renderBaumTable();
+  eingangZahlZeigen();
+}
 function eingangZahl(){
   if(!isAdmin() || !state) return 0;
-  return offeneHinweise().length + eingangNeu().length + eingangBereit();
+  return offeneAnfragen().length + offeneHinweise().length + eingangNeu().length + eingangBereit();
 }
 /* Zahl am Personen-Symbol – sichtbar in jedem Reiter. */
 function eingangZahlZeigen(){
@@ -2629,15 +2644,16 @@ function eingangZahlZeigen(){
   });
 }
 function eingangKarteHtml(){
-  const hw = offeneHinweise().length, neu = eingangNeu().length, bereit = eingangBereit();
-  const teile = [hw ? `${hw} ${hw === 1 ? 'Hinweis' : 'Hinweise'}` : '', bereit ? `${bereit} zur Übernahme` : '',
+  const anf = offeneAnfragen().length, hw = offeneHinweise().length, neu = eingangNeu().length, bereit = eingangBereit();
+  const teile = [anf ? `${anf} ${anf === 1 ? 'Anfrage' : 'Anfragen'}` : '', hw ? `${hw} ${hw === 1 ? 'Hinweis' : 'Hinweise'}` : '', bereit ? `${bereit} zur Übernahme` : '',
     neu ? `${neu} neue ${neu === 1 ? 'Eintragung' : 'Eintragungen'}` : ''].filter(Boolean);
   return `<button type="button" class="kat-art kat-eingang${teile.length ? ' hat-neues' : ''}" onclick="katArtWaehlen('__eingang')">
-      <span class="kat-art-name">Eingang${teile.length ? ` <span class="eingang-zahl">${hw + neu + bereit}</span>` : ''}</span>
+      <span class="kat-art-name">Eingang${teile.length ? ` <span class="eingang-zahl">${anf + hw + neu + bereit}</span>` : ''}</span>
       <span class="kat-art-zahl">${teile.length ? teile.join(' · ') : 'nichts Neues'}</span>${SVG_WEITER}</button>`;
 }
 const EINGANG_ART = { ernte:'Ernte', beob:'Beobachtung', lage:'Lage' };
 function renderEingang(){
+  const anfragen = offeneAnfragen();
   const hinweise = offeneHinweise();
   const neu = eingangNeu();
   const bereit = eingangBereit();
@@ -2648,9 +2664,17 @@ function renderEingang(){
   return `<div class="kat-kopf">
       <button type="button" class="kat-zurueck" onclick="katArtWaehlen('')">${SVG_ZURUECK}<span>Alle Obstarten</span></button>
       <h2 class="kat-titel">Eingang</h2>
-      <div class="kat-untertitel">Was Helfer eingetragen und gemeldet haben</div>
+      <div class="kat-untertitel">Anfragen von Kunden, Hinweise und was Helfer eingetragen haben</div>
     </div>
     <div class="kat-liste eingang">
+      <div class="kat-sorte">
+        <div class="kat-sorte-kopf"><span>Anfragen von Kunden</span><span>${anfragen.length}</span></div>
+        ${anfragen.length ? anfragen.map(a => `<div class="hw-eintrag anf-eintrag">
+            <div class="anf-kopf"><b>${escHtml(a.name || '–')}</b> · ${a.art === 'bestellung' ? 'Bestellung' : 'Beratung'} · ${escHtml(hwDatum(a.zeit))}</div>
+            <div class="hw-text">${escHtml(a.text || '')}</div>
+            <div class="hw-meta">${a.telefon ? `<a href="tel:${escAttr(String(a.telefon).replace(/[^0-9+]/g, ''))}">${escHtml(a.telefon)}</a> · ` : ''}${a.email ? `<a href="mailto:${escAttr(a.email)}?subject=${encodeURIComponent('Deine Anfrage beim Hendlberghof')}">${escHtml(a.email)}</a> · ` : ''}<button type="button" class="ka-link inline" onclick="anfrageErledigt('${escAttr(a.key)}')">erledigt</button></div>
+          </div>`).join('') : '<div class="empty">Keine offenen Anfragen.</div>'}
+      </div>
       <div class="kat-sorte">
         <div class="kat-sorte-kopf"><span>Hinweise</span><span>${hinweise.length}</span></div>
         ${hinweise.length ? hinweise.map(h => `<div class="hw-eintrag eingang-hw">
