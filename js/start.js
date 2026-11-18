@@ -29,8 +29,9 @@ function tiefenVerweisOeffnen(){
   if(!baum && !sorte) return;
 
   if(baum){
-    const t = getAllTrees().find(x => String(x.id).toLowerCase() === baum.toLowerCase());
-    if(t){ activateTab('baumkataster'); openBaumModal(t.id); return; }
+    /* Auch die Etikettnummer eines Astes am Mehrsortenbaum (v150). */
+    const t = baumNachNummer(baum);
+    if(t){ activateTab('baumkataster'); openBaumModal(t.id, baum); return; }
     showToast(`Baum „${baum}“ ist im Kataster nicht (mehr) verzeichnet.`, 'error', 5000);
     return;
   }
@@ -321,7 +322,11 @@ function buildEditForm(t, isNew, isSort){
     : FELDER.filter(f => !f.nurSorte);
   return `
     <div class="edit-form">
-      ${felder.map(f=>{
+      ${felder.map(f=> editFeldHtml(f, t, isNew) + (!isSort && f.key === 'frucht' ? msBlockHtml(t) : '')).join('')}
+    </div>`;
+}
+
+function editFeldHtml(f, t, isNew){
         const val = (t && t[f.key]) ? t[f.key] : '';
         const cls = f.full ? ' full' : '';
         if(f.type==='textarea'){
@@ -348,8 +353,92 @@ function buildEditForm(t, isNew, isSort){
           const dl = `dl-edit-${f.key}`;
           return `<div class="${cls}"><label>${f.label}</label><input type="text" name="${f.key}"${ohneListe ? '' : ` list="${dl}" autocomplete="off"`} value="${escAttr(String(val))}">${ohneListe ? '' : `<datalist id="${dl}">${feldVorschlaege(f.key).map(o=>`<option value="${escAttr(o)}">`).join('')}</datalist>`}</div>`;
         }
-      }).join('')}
+}
+
+/* ---------- Mehrsortenbaum im Formular (v150) ----------
+   Die erste Sorte sind die normalen Felder oben (ID, Sorte, Obstart,
+   Veredelungsjahr). Hier stehen die weiteren, je mit eigener Etikettnummer. */
+function msZeileHtml(w, dlSorten, dlArten){
+  w = w || {};
+  return `<div class="ms-zeile">
+      <input type="text" name="ms_nr" class="ms-e-nr" value="${escAttr(String(w.nr || ''))}" placeholder="Nr." aria-label="Etikettnummer" autocomplete="off" autocapitalize="characters">
+      <input type="text" name="ms_sorte" class="ms-e-sorte" value="${escAttr(w.sorte || '')}" placeholder="Sorte" aria-label="Sorte" list="${dlSorten || 'dl-ms-sorten'}" autocomplete="off" onchange="msSorteGewaehlt(this)">
+      <input type="text" name="ms_frucht" class="ms-e-frucht" value="${escAttr(w.frucht || '')}" placeholder="Obstart" aria-label="Obstart" list="${dlArten || 'dl-ms-arten'}" autocomplete="off">
+      <input type="text" name="ms_veredelt" class="ms-e-jahr" value="${escAttr(String(w.veredelt || ''))}" placeholder="veredelt" aria-label="Veredelungsjahr" inputmode="numeric" autocomplete="off">
+      <select name="ms_zustand" class="ms-e-zustand" aria-label="Zustand">
+        <option value="">Zustand</option>
+        ${MEHRSORTEN_ZUSTAENDE.map(z => `<option value="${z}"${w.zustand === z ? ' selected' : ''}>${z}</option>`).join('')}
+      </select>
+      <button type="button" class="ms-weg" aria-label="Diese Sorte entfernen" title="Entfernen" onclick="msZeileWeg(this)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
     </div>`;
+}
+/* Zeilen und Knopf „+ weitere Sorte“ – im Baum-Formular und in der Prüfung (Neu erfassen). */
+function msListeHtml(weitere, dlSorten, dlArten){
+  return `<div class="ms-liste-edit" data-dl-sorten="${dlSorten || ''}" data-dl-arten="${dlArten || ''}">
+      <div class="ms-zeilen">${weitere.map(w => msZeileHtml(w, dlSorten, dlArten)).join('')}</div>
+      <button type="button" class="ka-link ms-neu" onclick="msZeileNeu(this)"${weitere.length >= MEHRSORTEN_MAX - 1 ? ' hidden' : ''}>+ weitere Sorte am selben Baum</button>
+    </div>`;
+}
+function msBlockHtml(t){
+  const sorten = feldZaehlen(feldWerte('sorte').concat(getAllTrees().flatMap(b => weitereSorten(b).map(w => w.sorte))));
+  return `<div class="full ms-block">
+      <label>Weitere Sorten am selben Baum</label>
+      <div class="ms-hinweis">Für Mehrsortenbäume: jede weitere Sorte mit der Nummer ihres Etiketts. Die Sorte oben ist die erste. Bis zu ${MEHRSORTEN_MAX} Sorten.</div>
+      ${msListeHtml(weitereSorten(t))}
+      <datalist id="dl-ms-sorten">${sorten.map(s => `<option value="${escAttr(s)}">`).join('')}</datalist>
+      <datalist id="dl-ms-arten">${obstartVorschlaege().map(o => `<option value="${escAttr(o)}">`).join('')}</datalist>
+    </div>`;
+}
+function msKnopfAnpassen(liste){
+  if(!liste) return;
+  const k = liste.querySelector('.ms-neu');
+  if(k) k.hidden = liste.querySelectorAll('.ms-zeile').length >= MEHRSORTEN_MAX - 1;
+}
+function msZeileNeu(btn){
+  const liste = btn.closest('.ms-liste-edit');
+  const box = liste && liste.querySelector('.ms-zeilen');
+  if(!box) return;
+  box.insertAdjacentHTML('beforeend', msZeileHtml({}, liste.dataset.dlSorten, liste.dataset.dlArten));
+  msKnopfAnpassen(liste);
+  const neu = box.lastElementChild.querySelector('.ms-e-nr');
+  if(neu) neu.focus();
+}
+function msZeileWeg(btn){
+  const liste = btn.closest('.ms-liste-edit');
+  const z = btn.closest('.ms-zeile');
+  if(z) z.remove();
+  msKnopfAnpassen(liste);
+}
+/* Bekannte Sorte: Obstart gleich mit eintragen, wenn sie noch fehlt. */
+function msSorteGewaehlt(feld){
+  const z = feld.closest('.ms-zeile');
+  const art = z && z.querySelector('.ms-e-frucht');
+  const s = getSorte(feld.value.trim());
+  if(art && !art.value && s && s.frucht) art.value = s.frucht;
+}
+function msWerte(formEl){
+  return Array.from(formEl.querySelectorAll('.ms-zeile')).map(z => {
+    const w = name => ((z.querySelector(`[name="${name}"]`) || {}).value || '').trim();
+    return { nr:w('ms_nr').toUpperCase(), sorte:w('ms_sorte'), frucht:w('ms_frucht'), veredelt:w('ms_veredelt'), zustand:w('ms_zustand') };
+  }).filter(w => w.nr || w.sorte);
+}
+/* Fehlertext oder ''. eigeneId: die bisherige ID des Baums (beim Bearbeiten). */
+function msPruefen(vals, eigeneId){
+  const weitere = vals.weitere_sorten || [];
+  if(weitere.length > MEHRSORTEN_MAX - 1) return `Höchstens ${MEHRSORTEN_MAX} Sorten an einem Baum.`;
+  if(weitere.some(w => !w.sorte)) return 'Bei jeder weiteren Sorte bitte den Sortennamen eintragen.';
+  const vergeben = vergebeneNummern(eigeneId);
+  const hier = new Set([String(vals.id || eigeneId || '').toUpperCase()]);
+  for(const w of weitere){
+    if(!w.nr) continue;
+    if(hier.has(w.nr)) return `Die Nummer ${w.nr} steht an diesem Baum doppelt.`;
+    if(vergeben.has(w.nr)){
+      const t = baumNachNummer(w.nr);
+      return `Die Nummer ${w.nr} ist schon vergeben${t ? ` (Baum ${t.id}, ${t.sorte || 'ohne Sorte'})` : ''}.`;
+    }
+    hier.add(w.nr);
+  }
+  return '';
 }
 
 function formValues(formEl, isSort){
@@ -366,6 +455,7 @@ function formValues(formEl, isSort){
     const el = formEl.querySelector(`[name="${f.key}"]`);
     if(el) out[f.key] = el.value.trim();
   });
+  if(!isSort && formEl.querySelector('.ms-block')) out.weitere_sorten = msWerte(formEl);
   return out;
 }
 
@@ -498,6 +588,10 @@ function saveBaumEdit(id){
   const form = document.getElementById('baum-edit-form');
   if(!form) return;
   const vals = formValues(form);
+  const fehler = msPruefen(vals, id);
+  if(fehler){ alert(fehler); return; }
+  /* Kein leeres Feld für gewöhnliche Bäume – sonst entstünden neue Overlays ohne Inhalt. */
+  if(vals.weitere_sorten && !vals.weitere_sorten.length && !istMehrsortenbaum(getTree(id))) delete vals.weitere_sorten;
   if(!state.baumEdits) state.baumEdits = {};
   state.baumEdits[id] = Object.assign({}, state.baumEdits[id] || {}, vals);
   /* Kein leerer Eintrag für Sorten ohne Verwendung: Daher kamen die „verwaisten“ Overlays. */
@@ -526,7 +620,11 @@ function saveNewBaum(mitSetzen){
     while(existing.includes('NEU-'+n)) n++;
     vals.id = 'NEU-'+n;
   }
-  if(getTree(vals.id)){ alert(`Die Nummer ${vals.id} ist schon vergeben (${getTree(vals.id).sorte || 'ohne Sorte'}).`); return; }
+  const schon = baumNachNummer(vals.id);
+  if(schon){ alert(`Die Nummer ${vals.id} ist schon vergeben (Baum ${schon.id}, ${schon.sorte || 'ohne Sorte'}).`); return; }
+  const msFehler = msPruefen(vals);
+  if(msFehler){ alert(msFehler); return; }
+  if(vals.weitere_sorten && !vals.weitere_sorten.length) delete vals.weitere_sorten;
   vals.id_placeholder = false;
   vals.quelle = 'app';
   if(!state.customTrees) state.customTrees = [];

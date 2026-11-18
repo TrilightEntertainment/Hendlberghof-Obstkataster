@@ -69,8 +69,10 @@ function getFilteredBaumRows(){
   let rows = getAllTrees().filter(t=>{
     if(_katWuchs && obstartGruppe(t.frucht).wuchs !== _katWuchs) return false;
     if(_katArt === '__ohne'){ if(!katOhneStandort(t)) return false; }
-    else if(_katArt && !q && t.frucht !== _katArt) return false;
-    const hay = `${t.id} ${t.sorte || ''} ${t.frucht || ''} ${t.standort_zeile || ''}`.toLowerCase();
+    else if(_katArt && !q && t.frucht !== _katArt && !baumObstarten(t).includes(_katArt)) return false;
+    /* Mehrsortenbaum: auch über die Sorten und Etikettnummern seiner Äste (v150). */
+    const ms = weitereSorten(t).map(w => `${w.nr || ''} ${w.sorte || ''} ${w.frucht || ''}`).join(' ');
+    const hay = `${t.id} ${t.sorte || ''} ${t.frucht || ''} ${t.standort_zeile || ''} ${ms}`.toLowerCase();
     return !q || hay.includes(q);
   });
   return sortRows(rows, baumSort);
@@ -152,10 +154,11 @@ let exportContext = null;
 function exportBaumCSV(){
   const rows = getFilteredBaumRows();
   if(!rows.length){ showToast('Keine Daten zum Exportieren.','error'); return; }
-  const headers = ['ID','Sorte','Art','Pflückzeit','Standort'];
+  const headers = ['ID','Sorte','Art','Pflückzeit','Standort','Weitere Sorten'];
   const csvRows = [headers.join(';')];
   rows.forEach(t=>{
-    csvRows.push([t.id, t.sorte||'', t.frucht||'', t.pflueckzeitpunkt||t.pflueck_reifezeit||'', t.standort_zeile||''].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));
+    const weitere = weitereSorten(t).map(w => `${w.nr ? `${w.nr} ` : ''}${w.sorte || ''}${w.frucht ? ` (${w.frucht})` : ''}`).join(', ');
+    csvRows.push([t.id, t.sorte||'', t.frucht||'', t.pflueckzeitpunkt||t.pflueck_reifezeit||'', t.standort_zeile||'', weitere].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';'));
   });
   const blob = new Blob(['\uFEFF'+csvRows.join('\n')], {type:'text/csv;charset=utf-8;'});
   const a = document.createElement('a');
@@ -297,7 +300,7 @@ function katBaumZeile(t, mitSorte, setzen){
   const suche = !!(document.getElementById('baum-search') || {}).value;
   const farbe = suche && KARTEN_FARBEN[(t.frucht || '').toLowerCase()];
   const zeile = `<button type="button" class="kat-baum kat-karte${farbe ? ' mit-art' : ''}"${farbe ? ` style="border-left-color:${farbe}"` : ''} onclick="openBaumModal('${escAttr(t.id)}')">
-      <span class="kat-id">${t.id_placeholder ? '–' : escHtml(t.id)}</span><span class="kat-baum-text">${mitSorte && t.sorte ? `<span class="kat-baum-sorte">${escHtml(t.sorte)}</span>` : ''}${angaben || '<i>keine Angaben</i>'}</span>${setzen ? '' : SVG_WEITER}
+      <span class="kat-id">${t.id_placeholder ? '–' : escHtml(t.id)}</span><span class="kat-baum-text">${istMehrsortenbaum(t) ? `<span class="kat-baum-sorte">${escHtml(baumSortenText(t))}</span>` : mitSorte && t.sorte ? `<span class="kat-baum-sorte">${escHtml(t.sorte)}</span>` : ''}${angaben || '<i>keine Angaben</i>'}</span>${setzen ? '' : SVG_WEITER}
     </button>`;
   return setzen ? `<div class="kat-zeile">${zeile}${katNadelKnopf(t.id, true)}</div>` : zeile;
 }
@@ -305,18 +308,23 @@ function katBaumZeile(t, mitSorte, setzen){
 function renderKatUebersicht(alle){
   const angemeldet = isEditMode();
   const nachArt = {};
-  alle.forEach(t => { const a = t.frucht || 'Ohne Obstart'; (nachArt[a] = nachArt[a] || []).push(t); });
+  /* Ein gemischter Mehrsortenbaum zählt bei jeder seiner Obstarten (v150). */
+  alle.forEach(t => {
+    const arten = istMehrsortenbaum(t) ? baumObstarten(t) : [];
+    (arten.length ? arten : [t.frucht || 'Ohne Obstart']).forEach(a => (nachArt[a] = nachArt[a] || []).push(t));
+  });
+  const sortenVon = (a, liste) => new Set(liste.flatMap(t => baumSorten(t).filter(s => !istMehrsortenbaum(t) || s.frucht === a).map(s => s.sorte)).filter(Boolean)).size;
   const gruppen = OBST_GRUPPEN.map(g => {
     const arten = Object.keys(nachArt).filter(a => obstartGruppe(a).gruppe === g.id)
       .sort((a, b) => nachArt[b].length - nachArt[a].length || a.localeCompare(b, 'de'));
     if(!arten.length) return '';
     const gross = arten.filter(a => nachArt[a].length >= KAT_GROSS);
     const klein = arten.filter(a => nachArt[a].length < KAT_GROSS);
-    const summe = arten.reduce((n, a) => n + nachArt[a].length, 0);
+    const summe = new Set(arten.flatMap(a => nachArt[a])).size;
     return `<div class="kat-gruppe">
         <div class="kat-gruppe-kopf"><span>${escHtml(g.titel)}</span><span>${summe}</span></div>
         ${gross.map(a => {
-          const sorten = new Set(nachArt[a].map(t => t.sorte).filter(Boolean)).size;
+          const sorten = sortenVon(a, nachArt[a]);
           return `<button type="button" class="kat-art" onclick="katArtWaehlen('${escAttr(a)}')">
               <span class="kat-art-name">${escHtml(a)}</span>
               <span class="kat-art-zahl">${nachArt[a].length} ${nachArt[a].length === 1 ? 'Baum' : 'Bäume'} · ${sorten} ${sorten === 1 ? 'Sorte' : 'Sorten'}</span>${SVG_WEITER}
@@ -344,8 +352,9 @@ function renderKatUebersicht(alle){
 
 function renderKatListe(rows, titel, untertitel){
   const nachSorte = {};
-  rows.forEach(t => { const s = t.sorte || 'Sorte offen'; (nachSorte[s] = nachSorte[s] || []).push(t); });
-  const sorten = Object.keys(nachSorte).sort((a, b) => (a === 'Sorte offen') - (b === 'Sorte offen') || a.localeCompare(b, 'de'));
+  const MS = 'Mehrsortenbäume';
+  rows.forEach(t => { const s = istMehrsortenbaum(t) ? MS : t.sorte || 'Sorte offen'; (nachSorte[s] = nachSorte[s] || []).push(t); });
+  const sorten = Object.keys(nachSorte).sort((a, b) => (a === 'Sorte offen') - (b === 'Sorte offen') || (a === MS) - (b === MS) || a.localeCompare(b, 'de'));
   const flach = !!(document.getElementById('baum-search') || {}).value || _katArt === '__ohne';
   return `<div class="kat-kopf">
       <button type="button" class="kat-zurueck" onclick="katArtWaehlen('')">${SVG_ZURUECK}<span>Alle Obstarten</span></button>
@@ -1556,7 +1565,7 @@ function renderEtikettenAdmin(){
   if(!isAdmin()){ karte.style.display = 'none'; return; }
   karte.style.display = '';
 
-  const arten = [...new Set(getAllTrees().map(t => t.frucht).filter(Boolean))].sort();
+  const arten = [...new Set(getAllTrees().flatMap(t => [t.frucht].concat(baumObstarten(t))).filter(Boolean))].sort();
   el.innerHTML = `
     <div class="pa-zeile">
       <label>Adresse im QR-Code</label>
@@ -1589,8 +1598,17 @@ function etikettenPdf(){
   const wahl = (document.getElementById('etik-auswahl') || {}).value || '';
   let baeume = getAllTrees();
   if(wahl === '__platziert') baeume = baeume.filter(t => (state.positions || {})[t.id]);
-  else if(wahl) baeume = baeume.filter(t => t.frucht === wahl);
-  baeume = baeume.slice().sort((a, b) => String(a.id).localeCompare(String(b.id), 'de', {numeric:true}));
+  else if(wahl) baeume = baeume.filter(t => t.frucht === wahl || baumObstarten(t).includes(wahl));
+  /* Mehrsortenbaum (v150): jeder Ast mit eigener Nummer bekommt sein Etikett;
+     dessen QR-Code öffnet denselben Baum mit dieser Sorte. */
+  const etiketten = [];
+  baeume.forEach(t => baumSorten(t).forEach(x => {
+    if(!x.haupt && !x.nr) return;
+    if(wahl && wahl !== '__platziert' && x.frucht !== wahl && !(x.haupt && t.frucht === wahl)) return;
+    etiketten.push({ id:x.haupt ? t.id : x.nr, sorte:x.sorte, frucht:x.frucht,
+      zusatz:istMehrsortenbaum(t) ? `Mehrsortenbaum ${t.id}` : '' });
+  }));
+  baeume = etiketten.sort((a, b) => String(a.id).localeCompare(String(b.id), 'de', {numeric:true}));
   if(!baeume.length){ showToast('Keine Bäume in dieser Auswahl.','error'); return; }
 
   const { jsPDF } = window.jspdf;
@@ -1626,7 +1644,7 @@ function etikettenPdf(){
     doc.text(doc.splitTextToSize(t.sorte || '', breite - 32).slice(0, 2), x + 28, y + 16);
     doc.setTextColor(120, 118, 110);
     doc.setFontSize(7.5);
-    doc.text(t.frucht || '', x + 28, y + 26);
+    doc.text([t.frucht, t.zusatz].filter(Boolean).join(' · '), x + 28, y + 26);
   });
 
   doc.save(`Etiketten_${new Date().toISOString().slice(0,10)}.pdf`);
@@ -1708,8 +1726,8 @@ document.addEventListener('toggle', e => {
 const SVG_PFEIL = `<span class="ka-pfeil"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"/></svg></span>`;
 const SVG_NADEL = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>`;
 
-function karteAbschnitt(merk, titel, info, inhalt, vorschau){
-  return `<details class="karte-abschnitt" data-merk="${merk}"${karteOffen(merk) ? ' open' : ''}>
+function karteAbschnitt(merk, titel, info, inhalt, vorschau, attr){
+  return `<details class="karte-abschnitt" data-merk="${merk}"${attr || ''}${karteOffen(merk) ? ' open' : ''}>
     <summary><span class="ka-kopf"><span class="ka-titel">${titel}</span><span class="ka-info">${info||''}${SVG_PFEIL}</span></span>${vorschau ? `<span class="ka-vorschau">${vorschau}</span>` : ''}</summary>
     <div class="ka-inhalt">${inhalt}</div>
   </details>`;
@@ -1839,17 +1857,20 @@ function karteErnteInfo(id){
   return [reif ? `reif ${reif}` : '', kg > 0 ? `${jahr}: ${karteKmenge(kg)}` : ''].filter(Boolean).join(' · ');
 }
 
-function openBaumModal(id){
+/* nr: Etikettnummer, mit der man gekommen ist (QR-Code eines Astes am
+   Mehrsortenbaum) – deren Sorte steht dann aufgeklappt. */
+function openBaumModal(id, nr){
   const t = getTree(id);
   if(!t) return;
+  const ms = istMehrsortenbaum(t);
   const sorteInfo = getSorte(t.sorte);
   const merged = mitSorte(sorteInfo, t); // Baum-eigene Werte haben Vorrang, sonst Sorten-Fallback
   const angemeldet = isEditMode();
   const ti = escAttr(id);
   const standort = karteStandort(t, merged);
   const hatNadel = !!(state.positions[id] || (state.satPositions||{})[id]);
-  const pflueck = kartePflueckText(merged.pflueckzeitpunkt||merged.pflueck_reifezeit);
-  const bestellbar = t.sorte && getBestellbarkeit(t.sorte, {frucht: t.frucht}).zustand !== 'nur_beratung';
+  const pflueck = ms ? '' : kartePflueckText(merged.pflueckzeitpunkt||merged.pflueck_reifezeit);
+  const bestellbar = !ms && t.sorte && getBestellbarkeit(t.sorte, {frucht: t.frucht}).zustand !== 'nur_beratung';
   const gemerkt = !angemeldet && !!karteGemerkt(t.sorte);
 
   const symbol = (titel, onclick, svg, extra) =>
@@ -1868,11 +1889,26 @@ function openBaumModal(id){
     </div>
     ${angemeldet && isAdmin() && hatNadel ? `<button class="ka-link warn" onclick="removePosition('${ti}')">Stecknadel entfernen</button>` : ''}`;
 
+  /* Mehrsortenbaum (v150): je Sorte ein Abschnitt – Etikettnummer, Sorte,
+     darunter Obstart, Veredelung und Zustand, aufgeklappt die Sortenangaben. */
+  /* Ausgefallene Veredelungen sieht nur, wer angemeldet ist. */
+  const msListe = !ms ? [] : baumSorten(t).filter(s => angemeldet || s.zustand !== 'ausgefallen');
+  const msAbschnitte = !ms ? '' : `<div class="ms-karte">${msListe.map(s => {
+      const info = getSorte(s.sorte);
+      const sm = mitSorte(info, {frucht:s.frucht});
+      const angaben = [s.frucht, s.veredelt ? `veredelt ${s.veredelt}` : '', angemeldet ? s.zustand : ''].filter(Boolean).map(escHtml).join(' · ');
+      const titel = `<span class="ms-nr">${escHtml(String(s.nr || '–'))}</span>${escHtml(s.sorte || 'Sorte offen')}`;
+      const tSorte = Object.assign({}, t, {sorte:s.sorte, frucht:s.frucht, erstmals_tragend: s.haupt ? t.erstmals_tragend : ''});
+      const inhalt = info ? karteSorteInhalt(tSorte, sm, info) : '<p class="empty">Für diese Sorte liegt noch keine Beschreibung vor.</p>';
+      return karteAbschnitt('sorte', titel, '', inhalt, angaben,
+        ` data-ms-nr="${escAttr(String(s.nr || ''))}"${s.zustand === 'ausgefallen' ? ' data-ms-aus="1"' : ''}`);
+    }).join('')}</div>`;
+
   let html;
   if(angemeldet){
     /* Ernte: Kopfzeile zeigt das Wichtigste, ohne aufzuklappen. */
-    const mittel = t.sorte ? calcPfluckMittel(t.sorte) : null;
-    const prediction = t.sorte ? predictErnte(t.sorte) : null;
+    const mittel = !ms && t.sorte ? calcPfluckMittel(t.sorte) : null;
+    const prediction = !ms && t.sorte ? predictErnte(t.sorte) : null;
     const jahr = String(new Date().getFullYear());
     const reifZeilen = kartenZeilen([
       ['Laut Beschreibung', pflueck],
@@ -1881,10 +1917,10 @@ function openBaumModal(id){
     ]);
     const unterlage = t.unterlage ? ` · Unterlage <button class="ka-link inline" onclick="showUnterlageInfo('${escAttr(t.sorte||'')}')">${escHtml(t.unterlage)}</button>` : '';
     html = `${kopfzeile}
-      <h2>${escHtml(t.sorte||'Unbekannte Sorte')} <span class="idbadge">${t.id_placeholder ? 'ID noch offen' : `ID ${escHtml(t.id)}`}</span></h2>
-      <div class="karte-unterzeile">${escHtml(t.frucht||'')}${t.ausgepflanzt ? ` · gepflanzt ${escHtml(String(t.ausgepflanzt))}` : ''}${t.veredelt ? ` · veredelt ${escHtml(String(t.veredelt))}` : ''}${unterlage}</div>
+      <h2>${ms ? 'Mehrsortenbaum' : escHtml(t.sorte||'Unbekannte Sorte')} <span class="idbadge">${t.id_placeholder ? 'ID noch offen' : `ID ${escHtml(t.id)}`}</span></h2>
+      <div class="karte-unterzeile">${escHtml(ms ? baumObstarten(t).join(', ') : (t.frucht||''))}${t.ausgepflanzt ? ` · gepflanzt ${escHtml(String(t.ausgepflanzt))}` : ''}${!ms && t.veredelt ? ` · veredelt ${escHtml(String(t.veredelt))}` : ''}${unterlage}</div>
       ${lageZeile}
-      ${karteAbschnitt('sorte', 'Sorte', '', karteSorteInhalt(t, merged, sorteInfo), merged.geschmack ? escHtml(karteSatz(merged.geschmack)) : '')}
+      ${ms ? msAbschnitte : karteAbschnitt('sorte', 'Sorte', '', karteSorteInhalt(t, merged, sorteInfo), merged.geschmack ? escHtml(karteSatz(merged.geschmack)) : '')}
       ${karteAbschnitt('ernte', 'Ernte', `<span id="ernte-info">${escHtml(karteErnteInfo(id))}</span>`,
         `${reifZeilen}
          <button class="btn log-neu" id="ernte-neu" onclick="logNeu('ernte','${ti}')">Ernte eintragen</button>
@@ -1915,7 +1951,12 @@ function openBaumModal(id){
       genuss ? `Genuss ${genuss}` : '',
       (merged.verwendung||[]).join(', ')
     ].filter(Boolean).map(c => `<span class="chip">${escHtml(karteKurzHinweis(c))}</span>`).join('');
-    html = `${kopfzeile}
+    html = ms ? `${kopfzeile}
+      <h2>Mehrsortenbaum</h2>
+      <div class="karte-unterzeile">${escHtml(Array.from(new Set(msListe.map(s => s.frucht).filter(Boolean))).join(', '))} · ${msListe.length} Sorten auf einem Baum</div>
+      ${msAbschnitte}
+      ${karteAbschnitt('lage', 'Wo steht er?', '', lageZeile)}
+      ${karteGilden(merged)}` : `${kopfzeile}
       <h2>${escHtml(t.sorte||'Unbekannte Sorte')}</h2>
       <div class="karte-unterzeile">${escHtml(t.frucht||'')}${merged.herkunft_jahr ? ` · ${escHtml(String(merged.herkunft_jahr))}` : ''}</div>
       ${merged.geschmack ? `<p class="karte-kurz">${escHtml(karteSatz(merged.geschmack))}</p>` : ''}
@@ -1929,6 +1970,13 @@ function openBaumModal(id){
   _karteGezeichnet = Date.now();
   mc.innerHTML = html;
   mc.querySelectorAll('details.karte-abschnitt[open]').forEach((d, i) => { if(i > 0) d.removeAttribute('open'); });
+  /* Über die Nummer eines Astes gekommen: genau diese Sorte aufklappen. */
+  const ziel = ms && nr ? Array.from(mc.querySelectorAll('details[data-ms-nr]'))
+    .find(d => d.dataset.msNr.toUpperCase() === String(nr).trim().toUpperCase()) : null;
+  if(ziel){
+    mc.querySelectorAll('details.karte-abschnitt[open]').forEach(d => d.removeAttribute('open'));
+    ziel.open = true;
+  }
   mc.dataset.modalType = 'baum';
   mc.dataset.modalId = id;
   document.getElementById('overlay').classList.add('open');
@@ -1976,7 +2024,7 @@ function renderErnteList(id){
     list.appendChild(logEintragLi(`<b>${it.datum||'–'}</b> — ${mengeText} ${it.bemerkung? `(${escHtml(it.bemerkung)})`:''}`, editing, si===bearbIdx, () => logBearbeiten('ernte', id, si)));
   });
   renderLogKnoepfe('ernte', id);
-  logVorschlaege('ernte');
+  logVorschlaege('ernte', id);
   const info = document.getElementById('ernte-info');
   if(info) info.textContent = karteErnteInfo(id);
   renderErnteChart(id);
@@ -2098,16 +2146,20 @@ function renderLogKnoepfe(art, id){
 }
 /* Vorschläge beim Tippen: alle bisherigen Bemerkungen bzw. Beobachtungen,
    über alle Bäume. */
-function logVorschlaege(art){
+function logVorschlaege(art, id){
   const dl = document.getElementById(`${art}-vorschlaege`);
   if(!dl) return;
   const feld = LOG_ARTEN[art].feld;
+  /* Mehrsortenbaum: Ernte je Baum, die Sorte als freiwillige Angabe in der
+     Bemerkung – deshalb stehen seine Sorten vorne (v150). */
+  const t = art === 'ernte' && id ? getTree(id) : null;
+  const vorne = istMehrsortenbaum(t) ? baumSorten(t).map(s => s.sorte).filter(Boolean) : [];
   const werte = new Set();
   Object.values(LOG_ARTEN[art].quelle()||{}).forEach(arr => (arr||[]).forEach(it => {
     const w = String(it[feld]||'').trim();
-    if(w) werte.add(w);
+    if(w && !vorne.includes(w)) werte.add(w);
   }));
-  dl.innerHTML = [...werte].sort((a,b)=>a.localeCompare(b,'de')).map(w=>`<option value="${escAttr(w)}">`).join('');
+  dl.innerHTML = vorne.concat([...werte].sort((a,b)=>a.localeCompare(b,'de'))).map(w=>`<option value="${escAttr(w)}">`).join('');
 }
 function logFormular(art, werte){
   if(art==='sukz'){
@@ -2373,6 +2425,12 @@ function openSortenModal(sorteName){
     const sign = prediction.abweichungTage>0 ? '+' : '';
     predictionHtml = `<div style="margin-top:4px;font-size:.82rem;"><b>Vorhersage ${new Date().getFullYear()}:</b> <b style="color:var(--waldrand);">${prediction.wert}</b> ${pfluckWertToText(prediction.wert)} <span style="color:var(--text-mid,#6B7280);font-size:.75rem;">(${sign}${prediction.abweichungTage} Tage vs. Standard)</span></div>`;
   }
+  /* Auf welchen Mehrsortenbäumen die Sorte wächst (v150) – mit der Nummer des Astes. */
+  const msStellen = getAllTrees().filter(istMehrsortenbaum).map(t => {
+    const x = baumSorten(t).find(y => y.sorte === s.sorte);
+    return x ? `Baum ${t.id}${x.nr && String(x.nr) !== String(t.id) ? ` (Ast ${x.nr})` : ''}` : '';
+  }).filter(Boolean);
+  const msHtml = msStellen.length ? `<div class="section-title">Auf Mehrsortenbäumen</div><div class="field">${escHtml(msStellen.join(', '))}</div>` : '';
   const html = `
     <button class="close" onclick="closeModal()" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
     <button class="close" style="right:44px;" title="Bearbeiten" onclick="editSorteWithLogin('${safeName}')">
@@ -2429,6 +2487,7 @@ function openSortenModal(sorteName){
       ['Anzahl Bäume', (s.baum_ids||[]).length + ' (' + (s.baum_ids||[]).join(', ') + ')'],
       ['Synonyme', s.synonyme]
     ])}
+    ${msHtml}
     ${s.geschmack? `<div class="section-title">Geschmack</div><div class="field">${escHtml(s.geschmack)}</div>`:''}
     ${s.eignung? `<div class="section-title">Eignung</div><div class="field">${escHtml(s.eignung)}</div>`:''}
     ${s.frucht_beschreibung? `<div class="section-title">Frucht</div><div class="field">${escHtml(s.frucht_beschreibung)}</div>`:''}

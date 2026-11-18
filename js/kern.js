@@ -578,6 +578,59 @@ function getAllTrees(){
 }
 function getTree(id){ return getTreeMap().get(id); }
 
+/* ---------- Mehrsortenbäume (v150) ----------
+   Ein Baum, mehrere Sorten – auch verschiedene Obstarten (Volkmar 18.11.2026).
+   Der Baum selbst trägt wie immer id, sorte, frucht, veredelt: das ist die
+   erste Sorte. Die übrigen stehen in t.weitere_sorten:
+     [{ nr, sorte, frucht, veredelt, zustand }]
+   nr ist die eigene Etikettnummer des Astes (Volkmar: „Nummern wie bei der
+   ID“). Sie öffnet über Suche und QR-Code denselben Baum. Unterlage, Standort,
+   Pflanzjahr, Ernten, Beobachtungen und Stecknadel gehören zum ganzen Baum. */
+const MEHRSORTEN_MAX = 5;
+const MEHRSORTEN_ZUSTAENDE = ['angewachsen', 'ausgefallen', 'nachveredeln'];
+function weitereSorten(t){
+  return ((t && t.weitere_sorten) || []).filter(w => w && (w.sorte || w.nr));
+}
+function istMehrsortenbaum(t){ return weitereSorten(t).length > 0; }
+/* Alle Sorten des Baums, die erste zuerst. */
+function baumSorten(t){
+  if(!t) return [];
+  return [{ nr:t.id, sorte:t.sorte || '', frucht:t.frucht || '', veredelt:t.veredelt || '', zustand:'', haupt:true }]
+    .concat(weitereSorten(t).map(w => Object.assign({}, w)));
+}
+/* Kurzer Text für Listen, Karte und Lageplan. */
+function baumSortenText(t){
+  if(!istMehrsortenbaum(t)) return (t && t.sorte) || '';
+  /* Ausgefallene Veredelungen nicht mitzählen – der Text sagt, was wächst. */
+  return `Mehrsortenbaum: ${baumSorten(t).filter(s => s.zustand !== 'ausgefallen').map(s => s.sorte || 'Sorte offen').join(', ')}`;
+}
+function baumObstarten(t){
+  return Array.from(new Set(baumSorten(t).map(s => s.frucht).filter(Boolean)));
+}
+/* Baum zu einer Nummer – Baum-ID oder Etikettnummer eines Astes, ohne
+   Rücksicht auf Groß- und Kleinschreibung. */
+function baumNachNummer(nr){
+  const n = String(nr || '').trim().toUpperCase();
+  if(!n) return null;
+  for(const t of getAllTrees()){
+    if(String(t.id).toUpperCase() === n) return t;
+  }
+  for(const t of getAllTrees()){
+    if(weitereSorten(t).some(w => String(w.nr || '').toUpperCase() === n)) return t;
+  }
+  return null;
+}
+/* Alle vergebenen Nummern (Bäume und Äste), außer denen eines Baums. */
+function vergebeneNummern(ausserBaumId){
+  const s = new Set();
+  getAllTrees().forEach(t => {
+    if(ausserBaumId !== undefined && t.id === ausserBaumId) return;
+    s.add(String(t.id).toUpperCase());
+    weitereSorten(t).forEach(w => { if(w.nr) s.add(String(w.nr).toUpperCase()); });
+  });
+  return s;
+}
+
 /* ---------- Tabs ---------- */
 /* Rückweg vom Lageplan in die Baumkarte (v117): Wer in der Karte „Im
    Lageplan“ tippt, bekommt unter der Karte eine Leiste „Zurück zu …“. Sie

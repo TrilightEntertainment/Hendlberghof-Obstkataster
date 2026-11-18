@@ -359,6 +359,23 @@
   .lp-punkt{display:flex;align-items:center;justify-content:center;width:40px;height:40px;box-sizing:border-box;border:3px solid var(--stroh);border-radius:50%;background:rgba(40,54,42,.6);color:#F1EDE2;font:600 .8rem 'DM Sans',sans-serif;}
   .ka-vorschau{display:block;font-size:.85rem;color:var(--muted);margin-top:3px;line-height:1.4;}
   details[open]>summary .ka-vorschau{display:none;}
+  /* Mehrsortenbaum (v150): je Sorte ein Abschnitt, die Nummer des Astes wie die Baum-ID gerahmt */
+  .ms-nr{display:inline-block;min-width:38px;margin-right:8px;border:1px solid var(--stroh);border-radius:6px;padding:1px 6px;text-align:center;font-size:.8rem;font-weight:600;color:var(--waldrand);}
+  details[data-ms-nr][open]>summary .ka-vorschau{display:block;}
+  details[data-ms-aus]>summary .ka-titel{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px;}
+  .ms-hinweis{font-size:.8rem;color:var(--muted);margin:0 0 6px;line-height:1.4;}
+  .ms-zeile{display:grid;grid-template-columns:5.4em minmax(0,1fr) minmax(0,1fr) 36px;gap:6px;padding:8px 0;border-top:1px solid var(--border);align-items:center;}
+  .ms-zeile .ms-e-nr{grid-column:1;grid-row:1;}
+  .ms-zeile .ms-e-sorte{grid-column:2/4;grid-row:1;}
+  .ms-zeile .ms-weg{grid-column:4;grid-row:1;}
+  .ms-zeile .ms-e-jahr{grid-column:1;grid-row:2;}
+  .ms-zeile .ms-e-frucht{grid-column:2;grid-row:2;}
+  .ms-zeile .ms-e-zustand{grid-column:3/5;grid-row:2;}
+  .ms-zeile input,.ms-zeile select{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--border);border-radius:8px;font-size:.88rem;font-family:inherit;background:#fff;}
+  .ms-weg{width:36px;height:36px;border:1px solid var(--border);border-radius:8px;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
+  .ms-liste-edit .ms-neu{margin-top:4px;}
+  .ms-liste-edit .ms-neu[hidden]{display:none;}
+  .pr-ms{font-size:.85rem;color:var(--ackerde);margin:6px 0;line-height:1.4;}
   .ka-inhalt{padding:0 0 14px;}
   dl.kz{margin:0 0 8px;}
   dl.kz>div{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid var(--rand);font-size:.86rem;line-height:1.45;}
@@ -1559,10 +1576,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=149"></script>
-<script src="js/kataster.js?v=149"></script>
-<script src="js/lageplan.js?v=149"></script>
-<script src="js/start.js?v=149"></script>
+<script src="js/kern.js?v=150"></script>
+<script src="js/kataster.js?v=150"></script>
+<script src="js/lageplan.js?v=150"></script>
+<script src="js/start.js?v=150"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1574,11 +1591,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=149"></script>
-<script src="js/shop.js?v=149"></script>
-<script src="js/konfigurator.js?v=149"></script>
-<script src="js/pruefung.js?v=149"></script>
-<script src="js/baumfinder.js?v=149"></script>
-<script src="js/hofsync.js?v=149"></script>
+<script src="js/berater.js?v=150"></script>
+<script src="js/shop.js?v=150"></script>
+<script src="js/konfigurator.js?v=150"></script>
+<script src="js/pruefung.js?v=150"></script>
+<script src="js/baumfinder.js?v=150"></script>
+<script src="js/hofsync.js?v=150"></script>
 </body>
 </html>

@@ -266,7 +266,7 @@ function pruefAlleEintraege(){
   const belegt = new Set(echte.filter(e=> e.alt_id).map(e=> pruefNummer(e.alt_id)));
   const platzhalter = [];
   PRUEF_FOTO_NUMMERN.forEach((z, n)=>{
-    if(!belegt.has(n) && !getTree(n)) platzhalter.push({ platzhalter:true, pnr:`FOTO-${z.nr}`, alt_id:z.nr, gebiet:z.gruppe.titel, sorte:'', frucht:'', warnungen:[], plan:[] });
+    if(!belegt.has(n) && !baumNachNummer(n)) platzhalter.push({ platzhalter:true, pnr:`FOTO-${z.nr}`, alt_id:z.nr, gebiet:z.gruppe.titel, sorte:'', frucht:'', warnungen:[], plan:[] });
   });
   const gebiete = pruefGebiete();
   const rang = e => { const i = gebiete.indexOf(pruefBereichVon(e)); return i < 0 ? 999 : i; };
@@ -299,8 +299,12 @@ function pruefBereiche(){
 function pruefHerkunft(nr){
   const n = pruefNummer(String(nr || '').trim());
   if(!n) return null;
-  const t = getTree(n);
-  if(t) return { quelle:'Kataster', sorte:t.sorte || '', frucht:t.frucht || '' };
+  /* Auch ein Ast am Mehrsortenbaum kann Mutterbaum sein – dann dessen Sorte (v150). */
+  const t = baumNachNummer(n);
+  if(t){
+    const x = baumSorten(t).find(s=> pruefNummer(s.nr) === n) || t;
+    return { quelle:'Kataster', sorte:x.sorte || '', frucht:x.frucht || '' };
+  }
   const e = Object.values(pruefung.liste).find(x=> pruefNummer(x.alt_id) === n);
   if(e){ const r = pruefung.ergebnisse[e.pnr]; return { quelle:'Prüfliste', sorte:pruefWert(e, r, 'sorte'), frucht:pruefWert(e, r, 'frucht') }; }
   return null;
@@ -690,7 +694,9 @@ function renderPruefStandort(e, r){
 
 function renderPruefFundAngaben(e){
   const pnr = escAttr(e.pnr);
+  const weitere = weitereSorten(e);
   return `
+      ${weitere.length ? `<div class="pr-ms">Mehrsortenbaum, weitere Sorten: ${weitere.map(w=> escHtml([w.nr, w.sorte, w.frucht && `(${w.frucht})`, w.veredelt && `veredelt ${w.veredelt}`].filter(Boolean).join(' '))).join(' · ')}</div>` : ''}
       <div class="pr-fund-angaben">
         <label class="pr-feld">Anzahl<input type="number" min="1" step="1" inputmode="numeric" data-pr-anzahl="${pnr}" value="${escAttr(String(e.anzahl || 1))}"></label>
         <label class="pr-feld">Vermehrung<select data-pr-vermehrung="${pnr}">
@@ -794,6 +800,11 @@ function renderPruefFundForm(){
         <label class="pr-fund-breit">Bereich<input type="text" id="pr-fund-gebiet" list="pr-dl-bereiche" value="${escAttr(gebietVorgabe)}" autocomplete="off" placeholder="vorhandenen wählen oder neu eintippen"></label>
       </div>
       <div id="pr-fund-gps-zeile"${ort === 'beet' ? ' hidden' : ''}>${renderPruefGps({ pnr:PRUEF_FUND_GPS }, f.gps)}</div>
+      <details class="pr-angaben" id="pr-fund-ms">
+        <summary>Mehrsortenbaum: weitere Sorten</summary>
+        <p class="pr-scan-hinweis">Die Sorte oben ist die erste. Jede weitere mit der Nummer ihres Etiketts, bis zu ${MEHRSORTEN_MAX} Sorten.</p>
+        ${msListeHtml([], 'pr-fund-sorten', 'pr-fund-arten')}
+      </details>
       <details class="pr-angaben" id="pr-fund-mehr"${ort === 'beet' ? ' open' : ''}>
         <summary>Vermehrung, Herkunft, Anzahl</summary>
         <div class="pr-fund-raster">
@@ -1004,6 +1015,11 @@ function pruefWeiter(){
 
 function pruefFundSpeichern(){
   const wert = id => (document.getElementById(id) || {}).value || '';
+  /* Mehrsortenbaum (v150): weitere Sorten mit eigener Etikettnummer. */
+  const msBox = document.getElementById('pr-fund-ms');
+  const weitere = msBox ? msWerte(msBox) : [];
+  const msFehler = msPruefen({ id:pruefNummer(wert('pr-fund-etikett').trim()), weitere_sorten:weitere });
+  if(msFehler){ alert(msFehler); return; }
   const id = `F-${Date.now().toString(36)}`;
   if(!pruefung.funde) pruefung.funde = {};
   const gebiet = wert('pr-fund-gebiet').trim() || 'Waldgarten';
@@ -1019,6 +1035,7 @@ function pruefFundSpeichern(){
     ausgepflanzt:jahr && jahreszeit ? `${jahreszeit} ${jahr}` : jahr,
     ...(gps ? { gps } : {}),
     vermehrung:wert('pr-fund-vermehrung'), herkunft, anzahl,
+    ...(weitere.length ? { weitere_sorten:weitere } : {}),
     /* Wer vor Ort neu erfasst, hat ihn gesehen: gilt als vorhanden. */
     status:'stimmt', ort,
     notiz:'', zeit:pruefJetzt(), von:(typeof hofWer === 'function' ? hofWer() : '')
@@ -1124,7 +1141,8 @@ function pruefUebernahmeOeffnen(){
   if(!isAdmin()){ showToast('Übernehmen darf nur der Admin.', 'error', 4000); return; }
   const bereit = pruefUebernahmeBereit();
   if(!bereit.length){ showToast('Nichts zu übernehmen — es fehlen bestätigte, ausgepflanzte oder eingewurzelte Bäume.', 'info', 4000); return; }
-  const vergeben = new Set(getAllTrees().map(t=> t.id));
+  const vergeben = vergebeneNummern();
+  bereit.forEach(e=> weitereSorten(e).forEach(x=> { if(x.nr) vergeben.add(String(x.nr).toUpperCase()); }));
   const zeilen = bereit.map(e=>{
     const r = pruefErgebnis(e);
     const w = feld => pruefWert(e, r, feld);
@@ -1133,6 +1151,7 @@ function pruefUebernahmeOeffnen(){
     const nadel = pruefNadel(e, r);
     const angaben = [w('frucht'), w('unterlage'), w('veredelt') && `veredelt ${w('veredelt')}`,
       w('ausgepflanzt') && `gepflanzt ${w('ausgepflanzt')}`, w('standort')].filter(Boolean).map(escHtml).join(' · ');
+    const weitere = e.fund ? weitereSorten(e) : [];
     const hinweise = [r.status !== 'stimmt' ? (pruefStatus(r.status) || {}).label : '', r.notiz]
       .concat(e.warnungen || []).filter(Boolean).map(escHtml).join(' · ');
     return `
@@ -1143,6 +1162,7 @@ function pruefUebernahmeOeffnen(){
           <span class="pu-sorte">${w('sorte') ? escHtml(w('sorte')) : '<i>Sorte fehlt</i>'}</span>
         </div>
         <div class="pu-angaben">${angaben || '<i>keine Angaben</i>'}</div>
+        ${weitere.length ? `<div class="pu-angaben">Mehrsortenbaum, dazu: ${weitere.map(x=> escHtml([x.nr, x.sorte].filter(Boolean).join(' '))).join(' · ')}</div>` : ''}
         <div class="pu-nadel${nadel ? '' : ' fehlt'}">${pruefAlsFreierPlatz(e, r) ? 'Wird freier Platz · ' : ''}${nadel ? nadel.text : (gps ? `GPS ±${gps.gpsAccuracy} m zu ungenau — ohne Stecknadel` : 'kein GPS — ohne Stecknadel')}</div>
         ${hinweise ? `<div class="pu-hinweis">${hinweise}</div>` : ''}
       </div>`;
@@ -1168,7 +1188,8 @@ function pruefUebernahmeAusfuehren(){
   const fehler = text => { const el = document.getElementById('pu-fehler'); el.textContent = text; el.style.display = 'block'; };
   const gewaehlt = Array.from(document.querySelectorAll('[data-pu-pnr]')).filter(c=> c.checked).map(c=> c.dataset.puPnr);
   if(!gewaehlt.length){ fehler('Kein Baum ausgewählt.'); return; }
-  const vorhanden = new Set(getAllTrees().map(t=> t.id));
+  /* Baum-IDs und Etikettnummern der Äste an Mehrsortenbäumen teilen sich einen Nummernkreis (v150). */
+  const vorhanden = vergebeneNummern();
   const neueIds = new Set();
   const plan = [];
   for(const pnr of gewaehlt){
@@ -1177,6 +1198,12 @@ function pruefUebernahmeAusfuehren(){
     if(!id){ fehler('Jeder Baum braucht eine ID.'); return; }
     if(vorhanden.has(id) || neueIds.has(id)){ fehler(`Die ID ${id} ist schon vergeben.`); return; }
     neueIds.add(id);
+    for(const x of weitereSorten(pruefEintrag(pnr))){
+      const nr = String(x.nr || '').toUpperCase();
+      if(!nr) continue;
+      if(vorhanden.has(nr) || neueIds.has(nr)){ fehler(`Die Nummer ${nr} (Mehrsortenbaum ${id}) ist schon vergeben.`); return; }
+      neueIds.add(nr);
+    }
     plan.push({ pnr, id });
   }
   if(!confirm(`${plan.length} Baum/Bäume ins Kataster übernehmen?\n\n${plan.map(x=> x.id).join(', ')}`)) return;
@@ -1209,6 +1236,7 @@ function pruefUebernahmeAusfuehren(){
       /* Eingewurzelte Töpfe werden als Waldgarten-Bäume geführt (Volkmar 27.10.2026). */
       standort_zeile:w('standort') || (r.ort === 'eingewurzelt' ? 'Waldgarten' : ''),
       sukzession:[], ernten:[], position:null,
+      ...(e.fund && weitereSorten(e).length ? { weitere_sorten:weitereSorten(e).map(x=> Object.assign({}, x)) } : {}),
       quelle:'pruefung', pruefung:{ pnr, etikett:e.alt_id || '', datum:jetzt.slice(0, 10) }
     });
     const nadelWahl = pruefNadel(e, r);

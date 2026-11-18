@@ -84,7 +84,7 @@ function switchToImage(imgId) {
 /* Baumwahl als Suchfeld (v124): Nummer oder Sorte tippen, der Baum wird
    vorgeschlagen. Zuerst Bäume ohne Lage, dann die mit „Lage ungefähr“ – auch
    sie lassen sich so per GPS oder Antippen genau setzen. */
-function _wahlText(t, ungefaehr){ return `${t.id} — ${t.sorte || ''}${ungefaehr ? ' (ungefähr)' : ''}`; }
+function _wahlText(t, ungefaehr){ return `${t.id} — ${baumSortenText(t)}${ungefaehr ? ' (ungefähr)' : ''}`; }
 function renderUnplacedSelect(){
   const liste = document.getElementById('unplaced-liste');
   if(!liste) return;
@@ -169,7 +169,7 @@ function baumZumSetzen(id, vorweg, ohneZoom){
   document.getElementById('unplaced-select').value = _wahlText(t, false);
   document.getElementById('place-mode-label').textContent = 'Baum setzen';
   const wie = _mitFinger() && mapLayer === 'sat' ? 'auf die Karte tippen oder „Per GPS setzen“.' : 'auf die Karte klicken.';
-  document.getElementById('place-status').textContent = [vorweg, `${t.id} ${t.sorte || ''}: ${wie}`].filter(Boolean).join(' ');
+  document.getElementById('place-status').textContent = [vorweg, `${t.id} ${baumSortenText(t)}: ${wie}`].filter(Boolean).join(' ');
   setzKnopfZeigen();
 }
 function positionSetzen(id, ausListe){
@@ -776,7 +776,7 @@ function renderSatMarkers(){
     const farbe = KARTEN_FARBEN[(t.frucht||'').toLowerCase()] || KARTEN_FARBE_SONST;
     const icon = L.divIcon({className: 'kp-huelle', html: `<span class="kp${pos.ungefaehr ? ' ungefaehr' : ''}" style="--kp:${farbe}"><span class="kp-nr">${escHtml(id)}</span></span>`, iconSize: [22, 22], iconAnchor: [11, 11]});
     const m = L.marker([pos.lat, pos.lng], {icon, draggable: darfZiehen, keyboard: false});
-    m.bindTooltip(`${escHtml(id)} — ${escHtml(t.sorte || '')}${pos.ungefaehr ? ' · Lage ungefähr' : ''}`, {direction: 'top', offset: [0, -8]});
+    m.bindTooltip(`${escHtml(id)} — ${escHtml(baumSortenText(t))}${pos.ungefaehr ? ' · Lage ungefähr' : ''}`, {direction: 'top', offset: [0, -8]});
     m.on('dragstart', ()=>{ _dragMoved = true; });
     m.on('dragend', function(e){
       const {lat, lng} = e.target.getLatLng();
@@ -1322,7 +1322,7 @@ function renderPins(){
     pin.style.top = c.y+'%';
     pin.dataset.id = id;
     pin.title = t
-      ? (editing ? `${id} — ${t.sorte} (ziehen zum Verschieben)` : `${id} — ${t.sorte} (zum Verschieben bitte einloggen)`)
+      ? (editing ? `${id} — ${baumSortenText(t)} (ziehen zum Verschieben)` : `${id} — ${baumSortenText(t)} (zum Verschieben bitte einloggen)`)
       : id;
     makePinDraggable(pin, id, editing);
     wrap.appendChild(pin);
@@ -1393,7 +1393,7 @@ function removePosition(id){
   const hasSat = !!(state.satPositions||{})[id];
   if(!hasLage && !hasSat) return;
   const t = getTree(id);
-  const label = t? `${id} — ${t.sorte}` : id;
+  const label = t? `${id} — ${baumSortenText(t)}` : id;
   const wo = hasLage && hasSat ? 'Lageplan UND Satellit' : hasLage ? 'Lageplan' : 'Satellit';
   if(!confirm(`Stecknadel für ${label} von ${wo} entfernen? Der Baum bleibt im Baumkataster erhalten.`)) return;
   if(hasLage) delete state.positions[id];
