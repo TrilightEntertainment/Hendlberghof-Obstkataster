@@ -645,6 +645,11 @@
   .hw-neu{margin:4px 0 6px;}
   .hw-neu[hidden],.hw-form[hidden]{display:none;}
   .hw-form textarea{width:100%;min-height:70px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:16px;resize:vertical;margin:4px 0 6px;}
+  /* Aufgaben an Helfer (v156) */
+  .af-zusatz{font-size:.85rem;color:var(--text);margin-top:2px;}
+  .af-erledigt{margin-top:6px;padding:6px 14px;}
+  .af-fertig{border-left-color:var(--waldrand);}
+  .af-form .txt{display:block;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:16px;margin:0 0 6px;background:#fff;}
   .eingang .empty{padding:8px 0;font-size:.88rem;}
   .eingang-gesehen{margin-top:10px;}
   /* Anfrageformular (v153) */
@@ -1421,6 +1426,10 @@ Keine Internetverbindung — Offline-Modus
 <div class="hilfe-card nur-admin">
 <h3>Für Volkmar</h3>
 <dl>
+<dt>Eingang</dt>
+<dd>Ganz oben im Kataster oder über das Personen-Symbol. Dort stehen Anfragen von Kunden, Hinweise und erledigte Aufgaben der Helfer und was sie eingetragen haben. Die Zahl am Personen-Symbol zeigt, wie viel Neues da ist.</dd>
+<dt>Aufgabe an Helfer</dt>
+<dd>Eingang → „Neue Aufgabe“: was zu tun ist, wenn nötig Bäume (z. B. 940–945), Ort und für wen. Erledigte Aufgaben erscheinen im Eingang mit Namen; „ablegen“ räumt sie weg.</dd>
 <dt>Neuer Baum</dt>
 <dd>Kataster → „Neuer Baum“. Bei einer bekannten Sorte füllen sich die Felder selbst. <b>Mehrsortenbaum:</b> als ID die Nummer der ersten Veredelung, die übrigen im Block „Weitere Sorten am selben Baum“ – jede mit der Nummer ihres Etiketts.</dd>
 <dt>Baum bearbeiten</dt>
@@ -1441,6 +1450,10 @@ Keine Internetverbindung — Offline-Modus
 <dl>
 <dt>Anmelden</dt>
 <dd>Personen-Symbol rechts oben → „Anmelden“, mit dem Helfer-Passwort von Volkmar. Beim ersten Mal wählst du deinen Namen – er steht bei allem, was du in der Prüfung einträgst.</dd>
+<dt>Deine Aufgaben</dt>
+<dd>Ganz oben im Kataster stehen die Aufgaben von Volkmar, die Zahl am Personen-Symbol zeigt, wie viele offen sind. Bei Aufgaben zu einem Baum steht sie auch in dessen Karte. Fertig? „Erledigt“ antippen.</dd>
+<dt>Hinweis an Volkmar</dt>
+<dd>Baum öffnen → „Hinweis an Volkmar“, z. B. Etikett fehlt oder Sorte stimmt nicht. Volkmar sieht ihn in seinem Eingang.</dd>
 <dt>Bäume prüfen</dt>
 <dd>Reiter „Prüfung“: Nummer vom Etikett eintippen oder scannen (am iPhone ins Feld tippen → „Text scannen“). Dann den Zustand antippen: Stimmt, Nicht gefunden, Tot, Abweichend, Ohne Etikett oder Weg. Bei ausgepflanzten Bäumen am Baum stehen und „GPS-Position aufnehmen“.</dd>
 <dt>Baum nicht in der Liste</dt>
@@ -1559,10 +1572,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=155"></script>
-<script src="js/kataster.js?v=155"></script>
-<script src="js/lageplan.js?v=155"></script>
-<script src="js/start.js?v=155"></script>
+<script src="js/kern.js?v=156"></script>
+<script src="js/kataster.js?v=156"></script>
+<script src="js/lageplan.js?v=156"></script>
+<script src="js/start.js?v=156"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1574,11 +1587,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=155"></script>
-<script src="js/shop.js?v=155"></script>
-<script src="js/konfigurator.js?v=155"></script>
-<script src="js/pruefung.js?v=155"></script>
-<script src="js/baumfinder.js?v=155"></script>
-<script src="js/hofsync.js?v=155"></script>
+<script src="js/berater.js?v=156"></script>
+<script src="js/shop.js?v=156"></script>
+<script src="js/konfigurator.js?v=156"></script>
+<script src="js/pruefung.js?v=156"></script>
+<script src="js/baumfinder.js?v=156"></script>
+<script src="js/hofsync.js?v=156"></script>
 </body>
 </html>

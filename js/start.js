@@ -135,8 +135,11 @@ function kontoMenue(ev){
   /* Merkliste (v154): vorher nur über Berater → „Selbst stöbern“ erreichbar */
   const merkZahl = (Array.isArray(typeof bestellListe !== 'undefined' ? bestellListe : null) ? bestellListe.length : 0)
     + (((merklistenTopf()[MERKLISTE_EIGEN] || {}).konfigurationen) || []).length;
+  /* Eingang bzw. Aufgaben (v156): die Zahl am Symbol führt hierher. */
+  const eingangN = !on ? 0 : admin ? eingangZahl() : meineAufgaben().length;
   m.innerHTML = `
     ${on ? `<div class="konto-kopf"><b>${escHtml(wer)}</b>angemeldet als ${admin ? 'Admin' : 'Helfer'}</div>` : ''}
+    ${on ? `<button type="button" onclick="kontoMenueZu();kontoZu('${admin ? '__eingang' : '__aufgaben'}')">${admin ? 'Eingang' : 'Deine Aufgaben'}${eingangN ? ` (${eingangN})` : ''}</button>` : ''}
     ${admin ? `<button type="button" onclick="kontoMenueZu();activateTab('daten')">Daten &amp; Sicherung</button>` : ''}
     ${on && !admin ? `<button type="button" onclick="kontoMenueZu();hofHelferNameFragen()">Namen ändern</button>` : ''}
     <button type="button" onclick="kontoMenueZu();openBestelllisteModal()">${on ? 'Merklisten' : 'Meine Merkliste'}${merkZahl ? ` (${merkZahl})` : ''}</button>
@@ -150,6 +153,12 @@ function kontoMenue(ev){
   m.style.right = `${Math.max(8, Math.round(window.innerWidth - r.right))}px`;
   m.hidden = false;
   document.querySelectorAll('.btn-login-toggle').forEach(b => b.setAttribute('aria-expanded', 'true'));
+}
+function kontoZu(art){
+  activateTab('baumkataster');
+  const s = document.getElementById('baum-search');
+  if(s && s.value){ s.value = ''; }
+  katArtWaehlen(art);
 }
 function kontoMenueZu(){
   const m = document.getElementById('konto-menue');

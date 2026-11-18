@@ -117,6 +117,13 @@ function doUndo(){
     saveState();
     if(typeof renderBaumTable === 'function') renderBaumTable();
     if(typeof eingangZahlZeigen === 'function') eingangZahlZeigen();
+  } else if(type==='aufgabe'){
+    /* Aufgabe zurück auf den vorigen Stand (v156) */
+    if(!state.aufgaben) state.aufgaben = {};
+    state.aufgaben[data.key] = data.vorher;
+    saveState();
+    if(typeof renderBaumTable === 'function') renderBaumTable();
+    if(typeof eingangZahlZeigen === 'function') eingangZahlZeigen();
   } else if(type==='hinweis'){
     /* Hinweis doch nicht erledigt (v152) */
     if(!state.hinweise) state.hinweise = {};
@@ -202,7 +209,7 @@ function loadState(){
       return parsed;
     }
   }catch(e){ console.error('State corrupted, resetting:', e); setTimeout(()=>showToast('Gespeicherte Daten beschädigt — Zurückgesetzt.','error',5000),500); }
-  return { positions: Object.assign({}, SEED_POSITIONS), sukzession:{}, ernten:{}, verifiziert:{}, customTrees:[], baumEdits:{}, sortenEdits:{}, importLog:[], importSnapshots:[], phaenologie:{}, sortenSichtbar:{}, preislisten:{}, bestellungen:[], satPositions:{}, deletedSatPositions:{}, obstarten:{}, merklisten:{}, produktion:{}, betrieb:{}, karte:{}, hinweise:{}, protokoll:{}, anfragen:{} };
+  return { positions: Object.assign({}, SEED_POSITIONS), sukzession:{}, ernten:{}, verifiziert:{}, customTrees:[], baumEdits:{}, sortenEdits:{}, importLog:[], importSnapshots:[], phaenologie:{}, sortenSichtbar:{}, preislisten:{}, bestellungen:[], satPositions:{}, deletedSatPositions:{}, obstarten:{}, merklisten:{}, produktion:{}, betrieb:{}, karte:{}, hinweise:{}, protokoll:{}, anfragen:{}, aufgaben:{}, erinnerung:{} };
 }
 let _saveTimer = null;
 function saveState(){
@@ -241,6 +248,8 @@ function initState(){
   if(!state.hinweise) state.hinweise = {};     /* Hinweise an Volkmar (v152), privat */
   if(!state.protokoll) state.protokoll = {};   /* wer hat was eingetragen (v152), privat */
   if(!state.anfragen) state.anfragen = {};     /* Kundenanfragen (v153), privat, nur Admin */
+  if(!state.aufgaben) state.aufgaben = {};     /* Aufgaben an Helfer (v156), privat */
+  if(!state.erinnerung) state.erinnerung = {}; /* Erntekalender für die Wochenmail (v156), privat, nur Admin */
   invalidateTreeCache();
 }
 

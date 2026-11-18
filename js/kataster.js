@@ -362,7 +362,7 @@ function renderKatUebersicht(alle){
     const namen = new Set(alle.map(t => katStdName(t.standort_zeile)).filter(Boolean)).size;
     const ohneName = alle.filter(t => !katStdName(t.standort_zeile)).length;
     oben = `<div class="kat-schnell">
-        ${isAdmin() ? eingangKarteHtml() : ''}
+        ${isAdmin() ? eingangKarteHtml() : aufgabenKarteHtml()}
         ${ohne ? `<button type="button" class="kat-art kat-ohne" onclick="katArtWaehlen('__ohne')">
             <span class="kat-art-name">Ohne Standort</span><span class="kat-art-zahl">${ohne} ${ohne === 1 ? 'Baum' : 'Bäume'} noch nicht im Lageplan</span>${SVG_WEITER}</button>` : ''}
         ${freiePlaetze().length ? `<button type="button" class="kat-art" onclick="katArtWaehlen('__frei')">
@@ -542,6 +542,12 @@ function renderBaumTable(){
   if(reset) reset.hidden = !q;
   if(_katArt === '__frei' && !q){
     inhalt.innerHTML = renderKatFreiePlaetze();
+    if(tabelle) tabelle.hidden = true;
+    tbody.innerHTML = '';
+    return;
+  }
+  if(_katArt === '__aufgaben' && !q){
+    inhalt.innerHTML = renderAufgabenHelfer();
     if(tabelle) tabelle.hidden = true;
     tbody.innerHTML = '';
     return;
@@ -2002,7 +2008,7 @@ function openBaumModal(id, nr){
       ${karteAbschnitt('lage', 'Wo steht er?', '', lageZeile)}
       ${karteGilden(merged)}` : `${kopfzeile}
       <h2>${escHtml(t.sorte||'Unbekannte Sorte')}</h2>
-      <div class="karte-unterzeile">${escHtml(t.frucht||'')}${unterlage}${merged.herkunft_jahr ? ` · ${escHtml(String(merged.herkunft_jahr))}` : ''}</div>
+      <div class="karte-unterzeile">${escHtml(t.frucht||'')}${unterlage}${merged.herkunft_jahr && String(merged.herkunft_jahr).length <= 20 ? ` · ${escHtml(String(merged.herkunft_jahr))}` : ''}</div>
       ${merged.geschmack ? `<p class="karte-kurz">${escHtml(karteSatz(merged.geschmack))}</p>` : ''}
       ${chips ? `<div class="karte-chips">${chips}</div>` : ''}
       ${karteAbschnitt('sorte', 'Sortenbeschreibung', '', karteSorteInhalt(t, merged, sorteInfo))}
@@ -2580,8 +2586,10 @@ function renderHinweisBlock(id){
   const offen = offeneHinweise(id);
   const ti = escAttr(id);
   const helfer = typeof isMitarbeiter === 'function' && isMitarbeiter();
-  if(!offen.length && !helfer) return '';
+  const aufgaben = meineAufgaben(String(id));
+  if(!offen.length && !helfer && !aufgaben.length) return '';
   return `<div class="hw-block" id="hw-block">
+      ${aufgaben.map(a => aufgabeHtml(a, isAdmin(), String(id))).join('')}
       ${offen.map(h => `<div class="hw-eintrag">
           <div class="hw-text">${escHtml(h.text)}</div>
           <div class="hw-meta">Hinweis von ${escHtml(h.von || 'Helfer')} · ${escHtml(hwDatum(h.zeit))}${isAdmin() ? ` · <button type="button" class="ka-link inline" onclick="hinweisErledigt('${escAttr(h.key)}','${ti}')">erledigt</button>` : ''}</div>
@@ -2658,11 +2666,11 @@ function anfrageErledigt(key){
 }
 function eingangZahl(){
   if(!isAdmin() || !state) return 0;
-  return offeneAnfragen().length + offeneHinweise().length + eingangNeu().length + eingangBereit();
+  return offeneAnfragen().length + offeneHinweise().length + eingangNeu().length + eingangBereit() + erledigteAufgaben().length;
 }
 /* Zahl am Personen-Symbol – sichtbar in jedem Reiter. */
 function eingangZahlZeigen(){
-  const n = eingangZahl();
+  const n = isAdmin() ? eingangZahl() : (state && isMitarbeiter() ? meineAufgaben().length : 0);
   document.querySelectorAll('.btn-login-toggle').forEach(b => {
     let z = b.querySelector('.nav-zahl');
     if(!n){ if(z) z.remove(); return; }
@@ -2671,11 +2679,11 @@ function eingangZahlZeigen(){
   });
 }
 function eingangKarteHtml(){
-  const anf = offeneAnfragen().length, hw = offeneHinweise().length, neu = eingangNeu().length, bereit = eingangBereit();
-  const teile = [anf ? `${anf} ${anf === 1 ? 'Anfrage' : 'Anfragen'}` : '', hw ? `${hw} ${hw === 1 ? 'Hinweis' : 'Hinweise'}` : '', bereit ? `${bereit} zur Übernahme` : '',
+  const anf = offeneAnfragen().length, hw = offeneHinweise().length, neu = eingangNeu().length, bereit = eingangBereit(), af = erledigteAufgaben().length;
+  const teile = [anf ? `${anf} ${anf === 1 ? 'Anfrage' : 'Anfragen'}` : '', hw ? `${hw} ${hw === 1 ? 'Hinweis' : 'Hinweise'}` : '', af ? `${af} ${af === 1 ? 'Aufgabe' : 'Aufgaben'} erledigt` : '', bereit ? `${bereit} zur Übernahme` : '',
     neu ? `${neu} neue ${neu === 1 ? 'Eintragung' : 'Eintragungen'}` : ''].filter(Boolean);
   return `<button type="button" class="kat-art kat-eingang${teile.length ? ' hat-neues' : ''}" onclick="katArtWaehlen('__eingang')">
-      <span class="kat-art-name">Eingang${teile.length ? ` <span class="eingang-zahl">${anf + hw + neu + bereit}</span>` : ''}</span>
+      <span class="kat-art-name">Eingang${teile.length ? ` <span class="eingang-zahl">${anf + hw + af + neu + bereit}</span>` : ''}</span>
       <span class="kat-art-zahl">${teile.length ? teile.join(' · ') : 'nichts Neues'}</span>${SVG_WEITER}</button>`;
 }
 const EINGANG_ART = { ernte:'Ernte', beob:'Beobachtung', lage:'Lage' };
@@ -2691,7 +2699,7 @@ function renderEingang(){
   return `<div class="kat-kopf">
       <button type="button" class="kat-zurueck" onclick="katArtWaehlen('')">${SVG_ZURUECK}<span>Alle Obstarten</span></button>
       <h2 class="kat-titel">Eingang</h2>
-      <div class="kat-untertitel">Anfragen von Kunden, Hinweise und was Helfer eingetragen haben</div>
+      <div class="kat-untertitel">Anfragen von Kunden, Hinweise, Aufgaben und was Helfer eingetragen haben</div>
     </div>
     <div class="kat-liste eingang">
       <div class="kat-sorte">
@@ -2710,6 +2718,7 @@ function renderEingang(){
             <div class="hw-meta">${escHtml(h.von || 'Helfer')} · ${escHtml(hwDatum(h.zeit))} · <button type="button" class="ka-link inline" onclick="hinweisErledigt('${escAttr(h.key)}')">erledigt</button></div>
           </div>`).join('') : '<div class="empty">Keine offenen Hinweise.</div>'}
       </div>
+      ${aufgabenEingangHtml()}
       <div class="kat-sorte">
         <div class="kat-sorte-kopf"><span>Aus der Prüfung</span><span>${bereit}</span></div>
         ${bereit ? `<button type="button" class="kat-art" onclick="activateTab('pruefung')">
@@ -2725,6 +2734,163 @@ function renderEingang(){
       </div>
     </div>`;
 }
+/* =========================================================================
+   Aufgaben an Helfer (v156)
+   =========================================================================
+   Volkmar legt im Eingang eine Aufgabe an: Text, dazu wahlweise Bäume
+   („940–945, 712“), ein Ort und für wen (leer = alle Helfer). Helfer sehen
+   „Deine Aufgaben“ oben im Kataster und in der Baumkarte und haken ab.
+   Erledigte stehen in Volkmars Eingang, bis er sie ablegt. */
+function aufgabeBaeume(text){
+  const roh = String(text || '').replace(/\s*[–—-]\s*/g, '-').split(/[,;\s]+/).filter(Boolean);
+  const ids = [];
+  roh.forEach(teil => {
+    const m = teil.match(/^(\d+)-(\d+)$/);
+    if(m){
+      let a = +m[1], b = +m[2];
+      if(a > b) [a, b] = [b, a];
+      if(b - a <= 200){ for(let i = a; i <= b; i++) ids.push(String(i)); return; }
+    }
+    ids.push(teil);
+  });
+  return [...new Set(ids.map(nr => { const t = baumNachNummer(nr); return t ? String(t.id) : nr; }))];
+}
+function alleAufgaben(){
+  return Object.entries(state.aufgaben || {})
+    .filter(([, a]) => a && a.text && !a.abgelegt)
+    .map(([key, a]) => Object.assign({ key }, a));
+}
+function offeneAufgaben(){
+  return alleAufgaben().filter(a => !a.erledigt).sort((a, b) => String(a.angelegt).localeCompare(String(b.angelegt)));
+}
+function erledigteAufgaben(){
+  return alleAufgaben().filter(a => a.erledigt).sort((a, b) => String(b.erledigt.zeit).localeCompare(String(a.erledigt.zeit)));
+}
+/* Für mich: Volkmar sieht alle, Helfer die für alle und die mit ihrem Namen. */
+function aufgabeFuerMich(a){
+  if(isAdmin()) return true;
+  const ich = (typeof hofHelferName === 'function' ? hofHelferName() : '').trim().toLowerCase();
+  return !a.fuer || a.fuer.trim().toLowerCase() === ich;
+}
+function meineAufgaben(baumId){
+  return offeneAufgaben().filter(a => aufgabeFuerMich(a) && (baumId === undefined || (a.baeume || []).includes(String(baumId))));
+}
+function aufgabeHtml(a, admin, baumId){
+  const bid = baumId === undefined ? '' : `,'${escAttr(baumId)}'`;
+  const baeume = (a.baeume || []).map(id => getTree(id)
+    ? `<button type="button" class="ka-link inline" onclick="openBaumModal('${escAttr(id)}')">${escHtml(id)}</button>` : escHtml(id)).join(', ');
+  const zusatz = [baeume ? `${(a.baeume || []).length === 1 ? 'Baum' : 'Bäume'} ${baeume}` : '', a.ort ? `Ort: ${escHtml(a.ort)}` : ''].filter(Boolean).join(' · ');
+  const meta = a.erledigt
+    ? `erledigt von ${escHtml(a.erledigt.von || 'Helfer')} · ${escHtml(hwDatum(a.erledigt.zeit))}`
+    : `${a.fuer ? `für ${escHtml(a.fuer)}` : 'für alle'} · ${escHtml(hwDatum(a.angelegt))}`;
+  const adminKnopf = !admin ? '' : a.erledigt
+    ? ` · <button type="button" class="ka-link inline" onclick="aufgabeAblegen('${escAttr(a.key)}'${bid})">ablegen</button>`
+    : ` · <button type="button" class="ka-link inline" onclick="aufgabeAblegen('${escAttr(a.key)}'${bid})">zurückziehen</button>`;
+  return `<div class="hw-eintrag af-eintrag${a.erledigt ? ' af-fertig' : ''}">
+      <div class="hw-text">${escHtml(a.text)}</div>
+      ${zusatz ? `<div class="af-zusatz">${zusatz}</div>` : ''}
+      <div class="hw-meta">${meta}${adminKnopf}</div>
+      ${!admin && !a.erledigt ? `<button type="button" class="btn secondary af-erledigt" onclick="aufgabeErledigt('${escAttr(a.key)}'${bid})">Erledigt</button>` : ''}
+    </div>`;
+}
+function aufgabeFormularHtml(){
+  const orte = [...new Set(getAllTrees().map(t => katStdName(t.standort_zeile)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  const namen = typeof hofHelferNamen === 'function' ? hofHelferNamen() : [];
+  return `<button type="button" class="btn secondary hw-neu" id="af-neu" onclick="aufgabeFormular(true)">Neue Aufgabe</button>
+    <div class="hw-form af-form" id="af-form" hidden>
+      <textarea id="af-text" rows="2" placeholder="Was ist zu tun? z. B. Etiketten aufhängen"></textarea>
+      <input type="text" class="txt" id="af-baeume" placeholder="Bäume, wenn nötig: z. B. 940–945, 712" autocomplete="off">
+      <input type="text" class="txt" id="af-ort" list="af-orte" placeholder="Ort, wenn nötig: z. B. Weg 2" autocomplete="off">
+      <datalist id="af-orte">${orte.map(o => `<option value="${escAttr(o)}">`).join('')}</datalist>
+      <input type="text" class="txt" id="af-fuer" list="af-namen" placeholder="Für wen? Leer = alle Helfer" autocomplete="off">
+      <datalist id="af-namen">${namen.map(n => `<option value="${escAttr(n)}">`).join('')}</datalist>
+      <div class="addlog-knoepfe">
+        <button type="button" class="btn" onclick="aufgabeAnlegen()">Anlegen</button>
+        <button type="button" class="btn secondary" onclick="aufgabeFormular(false)">Abbrechen</button>
+      </div>
+    </div>`;
+}
+function aufgabeFormular(auf){
+  const f = document.getElementById('af-form'), k = document.getElementById('af-neu');
+  if(!f || !k) return;
+  f.hidden = !auf; k.hidden = !!auf;
+  if(auf){ ['af-text', 'af-baeume', 'af-ort', 'af-fuer'].forEach(i => { const e = document.getElementById(i); if(e) e.value = ''; });
+    const t = document.getElementById('af-text'); if(t) t.focus(); }
+}
+function aufgabeAnlegen(){
+  const wert = i => ((document.getElementById(i) || {}).value || '').trim();
+  const text = wert('af-text');
+  if(!text){ showToast('Bitte kurz schreiben, was zu tun ist.', 'error'); return; }
+  const baeume = aufgabeBaeume(wert('af-baeume'));
+  const fremd = baeume.filter(id => !getTree(id));
+  if(!state.aufgaben) state.aufgaben = {};
+  const key = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  state.aufgaben[key] = { text:text.slice(0, 1000), baeume, ort:wert('af-ort').slice(0, 120), fuer:wert('af-fuer').slice(0, 60),
+    angelegt:new Date().toISOString(), von:(typeof hofWer === 'function' ? hofWer() : 'Volkmar'), erledigt:null };
+  saveState();
+  renderBaumTable();
+  showToast(fremd.length ? `Aufgabe angelegt. Unbekannte Nummer: ${fremd.join(', ')}` : 'Aufgabe angelegt – Helfer sehen sie beim nächsten Abgleich', fremd.length ? 'error' : 'success', fremd.length ? 6000 : 3000);
+}
+function aufgabeNachAenderung(baumId){
+  if(baumId !== undefined && document.getElementById('hw-block')) hinweisNeuZeichnen(baumId);
+  renderBaumTable();
+  eingangZahlZeigen();
+}
+function aufgabeErledigt(key, baumId){
+  const a = (state.aufgaben || {})[key];
+  if(!a) return;
+  state.aufgaben[key] = Object.assign({}, a, { erledigt:{ zeit:new Date().toISOString(), von:(typeof hofWer === 'function' ? hofWer() : 'Helfer') } });
+  saveState();
+  setUndo('aufgabe', { key, vorher:a }, 'Aufgabe erledigt');
+  aufgabeNachAenderung(baumId);
+}
+function aufgabeAblegen(key, baumId){
+  const a = (state.aufgaben || {})[key];
+  if(!a) return;
+  state.aufgaben[key] = Object.assign({}, a, { abgelegt:new Date().toISOString() });
+  saveState();
+  setUndo('aufgabe', { key, vorher:a }, a.erledigt ? 'Aufgabe abgelegt' : 'Aufgabe zurückgezogen');
+  aufgabeNachAenderung(baumId);
+}
+function aufgabenErledigteAblegen(){
+  const fertig = erledigteAufgaben();
+  if(!fertig.length) return;
+  const jetzt = new Date().toISOString();
+  fertig.forEach(a => { state.aufgaben[a.key] = Object.assign({}, state.aufgaben[a.key], { abgelegt:jetzt }); });
+  saveState();
+  aufgabeNachAenderung();
+  showToast(`${fertig.length} erledigte Aufgaben abgelegt`, 'success');
+}
+function aufgabenEingangHtml(){
+  const offen = offeneAufgaben(), fertig = erledigteAufgaben();
+  return `<div class="kat-sorte">
+      <div class="kat-sorte-kopf"><span>Aufgaben an Helfer</span><span>${fertig.length ? `${fertig.length} erledigt · ` : ''}${offen.length} offen</span></div>
+      ${fertig.map(a => aufgabeHtml(a, true)).join('')}
+      ${fertig.length > 1 ? `<button type="button" class="btn secondary eingang-gesehen" onclick="aufgabenErledigteAblegen()">Alle erledigten ablegen</button>` : ''}
+      ${offen.map(a => aufgabeHtml(a, true)).join('')}
+      ${aufgabeFormularHtml()}
+    </div>`;
+}
+function aufgabenKarteHtml(){
+  const n = meineAufgaben().length;
+  return `<button type="button" class="kat-art kat-eingang${n ? ' hat-neues' : ''}" onclick="katArtWaehlen('__aufgaben')">
+      <span class="kat-art-name">Deine Aufgaben${n ? ` <span class="eingang-zahl">${n}</span>` : ''}</span>
+      <span class="kat-art-zahl">${n ? `${n} offen` : 'nichts offen'}</span>${SVG_WEITER}</button>`;
+}
+function renderAufgabenHelfer(){
+  const meine = meineAufgaben();
+  return `<div class="kat-kopf">
+      <button type="button" class="kat-zurueck" onclick="katArtWaehlen('')">${SVG_ZURUECK}<span>Alle Obstarten</span></button>
+      <h2 class="kat-titel">Deine Aufgaben</h2>
+      <div class="kat-untertitel">von Volkmar · tippe „Erledigt“, wenn du fertig bist</div>
+    </div>
+    <div class="kat-liste eingang">
+      <div class="kat-sorte">
+        ${meine.length ? meine.map(a => aufgabeHtml(a, false)).join('') : '<div class="empty">Gerade ist nichts offen. Danke!</div>'}
+      </div>
+    </div>`;
+}
+
 function eingangAllesGesehen(){
   try { localStorage.setItem(EINGANG_GESEHEN_KEY, new Date().toISOString()); } catch(e){}
   renderBaumTable();
