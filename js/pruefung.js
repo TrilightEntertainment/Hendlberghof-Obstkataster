@@ -176,6 +176,7 @@ function pruefNachFernaenderung(){
   try{ localStorage.setItem(PRUEF_LS_KEY, JSON.stringify(pruefung)); }catch(e){}
   const tab = document.getElementById('tab-pruefung');
   if(tab && tab.style.display !== 'none') renderPruefung();
+  if(typeof eingangZahlZeigen === 'function') eingangZahlZeigen();
 }
 function pruefSyncFehler(err){
   console.warn('[pruefung] nicht synchronisiert:', err);

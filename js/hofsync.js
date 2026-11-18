@@ -29,8 +29,10 @@ const HOF_SCHLUESSEL_KEY = 'ansatzbuch.schluessel';
 const HOF_NAME_KEY = 'hendlberghof_helfername';
 const HOF_TAKT_MS = 30000;
 const HOF_HELFER_SCHREIBEN = ['kataster_lage', 'kataster_lage_weg', 'kataster_fotolage', 'kataster_ernte',
-  'kataster_sukzession', 'kataster_phaenologie', 'kataster_pruefergebnis', 'kataster_prueffund'];
-const HOF_HELFER_LESEN_PRIVAT = ['kataster_pruefliste', 'kataster_pruefinfo', 'kataster_pruefergebnis', 'kataster_prueffund'];
+  'kataster_sukzession', 'kataster_phaenologie', 'kataster_pruefergebnis', 'kataster_prueffund',
+  'kataster_hinweis', 'kataster_protokoll'];
+const HOF_HELFER_LESEN_PRIVAT = ['kataster_pruefliste', 'kataster_pruefinfo', 'kataster_pruefergebnis', 'kataster_prueffund',
+  'kataster_hinweis', 'kataster_protokoll'];
 
 /* Fächer: wo die Angabe im Gerät liegt und als welche Art sie am Server steht.
    form: 'map' = Objekt Schlüssel → Wert, 'liste' = Liste mit Kennungsfeld, 'wert' = ein einzelner Wert. */
@@ -61,6 +63,8 @@ const HOF_FAECHER = [
   _hofState('_pinFmt', 'kataster_einstellung', 'wert'),
   _hofState('merklisten', 'kataster_merkliste', 'map', {privat: true}),
   _hofState('bestellungen', 'kataster_bestellung', 'liste', {feld: 'id', privat: true}),
+  _hofState('hinweise', 'kataster_hinweis', 'map', {privat: true}),       /* v152 */
+  _hofState('protokoll', 'kataster_protokoll', 'map', {privat: true}),    /* v152 */
   _hofPruef('liste', 'kataster_pruefliste', 'map'),
   _hofPruef('ergebnisse', 'kataster_pruefergebnis', 'map', {zeit: true}),
   _hofPruef('funde', 'kataster_prueffund', 'map', {zeit: true}),
@@ -331,6 +335,14 @@ function _hofRolleSetzen(rolle, still){
     state.bestellungen = [];
     state.merklisten = {};
     Object.keys(_hofBasis.eintraege).forEach(sk => { if(/^kataster_(bestellung|merkliste)\|/.test(sk)) delete _hofBasis.eintraege[sk]; });
+    _hofBasisMerken();
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){}
+  }
+  /* Hinweise und Protokoll tragen Namen der Helfer: nach jedem Abmelden weg vom Gerät (v152). */
+  if(vorher && !_hofRolle && typeof state !== 'undefined' && state){
+    state.hinweise = {};
+    state.protokoll = {};
+    Object.keys(_hofBasis.eintraege).forEach(sk => { if(/^kataster_(hinweis|protokoll)\|/.test(sk)) delete _hofBasis.eintraege[sk]; });
     _hofBasisMerken();
     try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e){}
   }

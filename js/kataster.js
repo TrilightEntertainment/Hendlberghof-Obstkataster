@@ -311,7 +311,7 @@ function renderKatUebersicht(alle){
   /* Ein gemischter Mehrsortenbaum zählt bei jeder seiner Obstarten (v150). */
   alle.forEach(t => {
     const arten = istMehrsortenbaum(t) ? baumObstarten(t) : [];
-    (arten.length ? arten : [t.frucht || 'Ohne Obstart']).forEach(a => (nachArt[a] = nachArt[a] || []).push(t));
+    (arten.length ? arten : [t.frucht || 'Obstart unbekannt']).forEach(a => (nachArt[a] = nachArt[a] || []).push(t));
   });
   const sortenVon = (a, liste) => new Set(liste.flatMap(t => baumSorten(t).filter(s => !istMehrsortenbaum(t) || s.frucht === a).map(s => s.sorte)).filter(Boolean)).size;
   const gruppen = OBST_GRUPPEN.map(g => {
@@ -339,6 +339,7 @@ function renderKatUebersicht(alle){
     const namen = new Set(alle.map(t => katStdName(t.standort_zeile)).filter(Boolean)).size;
     const ohneName = alle.filter(t => !katStdName(t.standort_zeile)).length;
     oben = `<div class="kat-schnell">
+        ${isAdmin() ? eingangKarteHtml() : ''}
         ${ohne ? `<button type="button" class="kat-art kat-ohne" onclick="katArtWaehlen('__ohne')">
             <span class="kat-art-name">Ohne Standort</span><span class="kat-art-zahl">${ohne} ${ohne === 1 ? 'Baum' : 'Bäume'} noch nicht im Lageplan</span>${SVG_WEITER}</button>` : ''}
         ${freiePlaetze().length ? `<button type="button" class="kat-art" onclick="katArtWaehlen('__frei')">
@@ -508,6 +509,12 @@ function renderBaumTable(){
   if(reset) reset.hidden = !q;
   if(_katArt === '__frei' && !q){
     inhalt.innerHTML = renderKatFreiePlaetze();
+    if(tabelle) tabelle.hidden = true;
+    tbody.innerHTML = '';
+    return;
+  }
+  if(_katArt === '__eingang' && !q){
+    inhalt.innerHTML = renderEingang();
     if(tabelle) tabelle.hidden = true;
     tbody.innerHTML = '';
     return;
@@ -1920,6 +1927,7 @@ function openBaumModal(id, nr){
       <h2>${ms ? 'Mehrsortenbaum' : escHtml(t.sorte||'Unbekannte Sorte')} <span class="idbadge">${t.id_placeholder ? 'ID noch offen' : `ID ${escHtml(t.id)}`}</span></h2>
       <div class="karte-unterzeile">${escHtml(ms ? baumObstarten(t).join(', ') : (t.frucht||''))}${t.ausgepflanzt ? ` · gepflanzt ${escHtml(String(t.ausgepflanzt))}` : ''}${!ms && t.veredelt ? ` · veredelt ${escHtml(String(t.veredelt))}` : ''}${unterlage}</div>
       ${lageZeile}
+      ${renderHinweisBlock(id)}
       ${ms ? msAbschnitte : karteAbschnitt('sorte', 'Sorte', '', karteSorteInhalt(t, merged, sorteInfo), merged.geschmack ? escHtml(karteSatz(merged.geschmack)) : '')}
       ${karteAbschnitt('ernte', 'Ernte', `<span id="ernte-info">${escHtml(karteErnteInfo(id))}</span>`,
         `${reifZeilen}
@@ -2246,6 +2254,9 @@ function logSpeichern(art, id){
   } else {
     quelle[id].push(eintrag);
   }
+  protokollEintrag(art === 'sukz' ? 'beob' : 'ernte', id,
+    (bearb ? 'geändert: ' : '') + (art === 'sukz' ? eintrag.text
+      : [eintrag.menge !== null ? `${String(eintrag.menge).replace('.', ',')} kg` : '', eintrag.bemerkung].filter(Boolean).join(' · ')));
   saveState();
   showToast(bearb ? 'Änderung gespeichert' : LOG_ARTEN[art].gespeichert, 'success');
   logZuruecksetzen(art, id);
@@ -2512,3 +2523,159 @@ function closeModal(){
   o.style.display='';
 }
 document.getElementById('overlay').addEventListener('click', (e)=>{ if(e.target.id==='overlay') closeModal(); });
+
+
+/* =========================================================================
+   Hinweise an Volkmar und Eingang (v152)
+   =========================================================================
+   Helfer schreiben am Baum einen Hinweis („Etikett fehlt“, „Sorte stimmt
+   nicht“). Volkmar sieht offene Hinweise in der Baumkarte und gesammelt im
+   Eingang – der Karte ganz oben im Kataster. Dort stehen auch Funde, die zur
+   Übernahme bereit sind, und was Helfer seit dem letzten „Gesehen“
+   eingetragen haben (state.protokoll). „Gesehen“ merkt sich jedes Gerät. */
+const EINGANG_GESEHEN_KEY = 'hendlberghof_eingang_gesehen';
+
+function hwDatum(iso){
+  const d = new Date(iso);
+  if(isNaN(d)) return '';
+  const heute = new Date();
+  const tag = d.toLocaleDateString('de-AT', {day:'numeric', month:'numeric'});
+  const zeit = d.toLocaleTimeString('de-AT', {hour:'2-digit', minute:'2-digit'});
+  return d.toDateString() === heute.toDateString() ? `heute ${zeit}` : `${tag} ${zeit}`;
+}
+function offeneHinweise(baumId){
+  return Object.entries(state.hinweise || {})
+    .filter(([, h]) => h && !h.erledigt && (baumId === undefined || h.baum === baumId))
+    .map(([key, h]) => Object.assign({ key }, h))
+    .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+}
+function renderHinweisBlock(id){
+  const offen = offeneHinweise(id);
+  const ti = escAttr(id);
+  const helfer = typeof isMitarbeiter === 'function' && isMitarbeiter();
+  if(!offen.length && !helfer) return '';
+  return `<div class="hw-block" id="hw-block">
+      ${offen.map(h => `<div class="hw-eintrag">
+          <div class="hw-text">${escHtml(h.text)}</div>
+          <div class="hw-meta">Hinweis von ${escHtml(h.von || 'Helfer')} · ${escHtml(hwDatum(h.zeit))}${isAdmin() ? ` · <button type="button" class="ka-link inline" onclick="hinweisErledigt('${escAttr(h.key)}','${ti}')">erledigt</button>` : ''}</div>
+        </div>`).join('')}
+      ${helfer ? `<button type="button" class="btn secondary hw-neu" id="hw-neu" onclick="hinweisFormular(true)">Hinweis an Volkmar</button>
+        <div class="hw-form" id="hw-form" hidden>
+          <textarea id="hw-text" rows="3" placeholder="Was ist dir aufgefallen? Etikett fehlt, Sorte stimmt nicht, Wühlmaus …"></textarea>
+          <div class="addlog-knoepfe">
+            <button type="button" class="btn" onclick="hinweisSenden('${ti}')">Senden</button>
+            <button type="button" class="btn secondary" onclick="hinweisFormular(false)">Abbrechen</button>
+          </div>
+        </div>` : ''}
+    </div>`;
+}
+function hinweisFormular(auf){
+  const f = document.getElementById('hw-form'), k = document.getElementById('hw-neu');
+  if(!f || !k) return;
+  f.hidden = !auf; k.hidden = !!auf;
+  if(auf){ const t = document.getElementById('hw-text'); if(t){ t.value = ''; t.focus(); } }
+}
+function hinweisNeuZeichnen(id){
+  const alt = document.getElementById('hw-block');
+  const neu = renderHinweisBlock(id);
+  if(alt) alt.outerHTML = neu || '';
+}
+function hinweisSenden(id){
+  const text = ((document.getElementById('hw-text') || {}).value || '').trim();
+  if(!text){ showToast('Bitte kurz schreiben, was dir aufgefallen ist.', 'error'); return; }
+  if(!state.hinweise) state.hinweise = {};
+  const key = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  state.hinweise[key] = { baum:String(id), text:text.slice(0, 1000), von:(typeof hofWer === 'function' ? hofWer() : 'Helfer'),
+    zeit:new Date().toISOString(), erledigt:null };
+  saveState();
+  hinweisNeuZeichnen(id);
+  showToast('Hinweis an Volkmar geschickt', 'success');
+}
+function hinweisErledigt(key, id){
+  const h = (state.hinweise || {})[key];
+  if(!h) return;
+  state.hinweise[key] = Object.assign({}, h, { erledigt:{ zeit:new Date().toISOString(), von:(typeof hofWer === 'function' ? hofWer() : '') } });
+  saveState();
+  setUndo('hinweis', { key, vorher:h }, 'Hinweis erledigt');
+  if(id !== undefined && document.getElementById('hw-block')) hinweisNeuZeichnen(id);
+  if(_katArt === '__eingang') renderBaumTable();
+  eingangZahlZeigen();
+}
+
+function eingangGesehen(){
+  try { return localStorage.getItem(EINGANG_GESEHEN_KEY) || ''; } catch(e){ return ''; }
+}
+function eingangNeu(){
+  const seit = eingangGesehen();
+  return Object.values(state.protokoll || {})
+    .filter(p => p && p.zeit && p.von !== 'Volkmar' && (!seit || p.zeit > seit))
+    .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+}
+function eingangBereit(){
+  return typeof pruefUebernahmeBereit === 'function' && typeof pruefung !== 'undefined' && pruefung ? pruefUebernahmeBereit().length : 0;
+}
+function eingangZahl(){
+  if(!isAdmin() || !state) return 0;
+  return offeneHinweise().length + eingangNeu().length + eingangBereit();
+}
+/* Zahl am Personen-Symbol – sichtbar in jedem Reiter. */
+function eingangZahlZeigen(){
+  const n = eingangZahl();
+  document.querySelectorAll('.btn-login-toggle').forEach(b => {
+    let z = b.querySelector('.nav-zahl');
+    if(!n){ if(z) z.remove(); return; }
+    if(!z){ z = document.createElement('span'); z.className = 'nav-zahl'; z.setAttribute('aria-hidden', 'true'); b.appendChild(z); }
+    z.textContent = n > 99 ? '99+' : String(n);
+  });
+}
+function eingangKarteHtml(){
+  const hw = offeneHinweise().length, neu = eingangNeu().length, bereit = eingangBereit();
+  const teile = [hw ? `${hw} ${hw === 1 ? 'Hinweis' : 'Hinweise'}` : '', bereit ? `${bereit} zur Übernahme` : '',
+    neu ? `${neu} neue ${neu === 1 ? 'Eintragung' : 'Eintragungen'}` : ''].filter(Boolean);
+  return `<button type="button" class="kat-art kat-eingang${teile.length ? ' hat-neues' : ''}" onclick="katArtWaehlen('__eingang')">
+      <span class="kat-art-name">Eingang${teile.length ? ` <span class="eingang-zahl">${hw + neu + bereit}</span>` : ''}</span>
+      <span class="kat-art-zahl">${teile.length ? teile.join(' · ') : 'nichts Neues'}</span>${SVG_WEITER}</button>`;
+}
+const EINGANG_ART = { ernte:'Ernte', beob:'Beobachtung', lage:'Lage' };
+function renderEingang(){
+  const hinweise = offeneHinweise();
+  const neu = eingangNeu();
+  const bereit = eingangBereit();
+  const seit = eingangGesehen();
+  const baumText = id => { const t = getTree(id); return t ? `${id} ${baumSortenText(t) || ''}`.trim() : id; };
+  const zeile = (id, inhalt) => `<button type="button" class="kat-baum kat-karte" onclick="openBaumModal('${escAttr(id)}')">
+      <span class="kat-id">${escHtml(id)}</span><span class="kat-baum-text">${inhalt}</span>${SVG_WEITER}</button>`;
+  return `<div class="kat-kopf">
+      <button type="button" class="kat-zurueck" onclick="katArtWaehlen('')">${SVG_ZURUECK}<span>Alle Obstarten</span></button>
+      <h2 class="kat-titel">Eingang</h2>
+      <div class="kat-untertitel">Was Helfer eingetragen und gemeldet haben</div>
+    </div>
+    <div class="kat-liste eingang">
+      <div class="kat-sorte">
+        <div class="kat-sorte-kopf"><span>Hinweise</span><span>${hinweise.length}</span></div>
+        ${hinweise.length ? hinweise.map(h => `<div class="hw-eintrag eingang-hw">
+            <button type="button" class="ka-link" onclick="openBaumModal('${escAttr(h.baum)}')">${escHtml(baumText(h.baum))}</button>
+            <div class="hw-text">${escHtml(h.text)}</div>
+            <div class="hw-meta">${escHtml(h.von || 'Helfer')} · ${escHtml(hwDatum(h.zeit))} · <button type="button" class="ka-link inline" onclick="hinweisErledigt('${escAttr(h.key)}')">erledigt</button></div>
+          </div>`).join('') : '<div class="empty">Keine offenen Hinweise.</div>'}
+      </div>
+      <div class="kat-sorte">
+        <div class="kat-sorte-kopf"><span>Aus der Prüfung</span><span>${bereit}</span></div>
+        ${bereit ? `<button type="button" class="kat-art" onclick="activateTab('pruefung')">
+            <span class="kat-art-name">${bereit} ${bereit === 1 ? 'Baum' : 'Bäume'} zur Übernahme</span>
+            <span class="kat-art-zahl">bestätigt oder neu erfasst</span>${SVG_WEITER}</button>` : '<div class="empty">Nichts zu übernehmen.</div>'}
+      </div>
+      <div class="kat-sorte">
+        <div class="kat-sorte-kopf"><span>Neu eingetragen${seit ? ` seit ${escHtml(hwDatum(seit))}` : ''}</span><span>${neu.length}</span></div>
+        ${neu.length ? neu.slice(0, 50).map(p => zeile(p.baum,
+            `<span class="kat-baum-sorte">${escHtml(EINGANG_ART[p.art] || p.art)}${p.text ? `: ${escHtml(p.text)}` : ''}</span>${escHtml(p.von || 'Helfer')} · ${escHtml(hwDatum(p.zeit))}${getTree(p.baum) ? ` · ${escHtml(baumSortenText(getTree(p.baum)))}` : ''}`)).join('')
+          : '<div class="empty">Nichts Neues von Helfern.</div>'}
+        ${neu.length ? `<button type="button" class="btn secondary eingang-gesehen" onclick="eingangAllesGesehen()">Alles gesehen</button>` : ''}
+      </div>
+    </div>`;
+}
+function eingangAllesGesehen(){
+  try { localStorage.setItem(EINGANG_GESEHEN_KEY, new Date().toISOString()); } catch(e){}
+  renderBaumTable();
+  eingangZahlZeigen();
+}

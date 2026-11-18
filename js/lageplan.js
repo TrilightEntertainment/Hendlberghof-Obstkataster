@@ -469,6 +469,7 @@ function initSatMap(){
         if(!state.satPositions) state.satPositions = {};
         state.satPositions[selectedForPlacement] = {lat, lng};
         delete state.deletedSatPositions[selectedForPlacement];
+        protokollEintrag('lage', selectedForPlacement, 'auf der Karte gesetzt');
         saveState();
         renderSatMarkers();
         nachDemSetzen(selectedForPlacement, 'Position auf der Karte gesetzt.');
@@ -783,6 +784,7 @@ function renderSatMarkers(){
       if(!state.satPositions) state.satPositions = {};
       state.satPositions[id] = {lat, lng};
       delete state.deletedSatPositions[id];
+      protokollEintrag('lage', id, 'verschoben');
       saveState();
       showToast(`${t.sorte || id} verschoben${pos.ungefaehr ? ' – Lage jetzt genau' : ''}`, 'success');
       renderSatMarkers();
@@ -1155,6 +1157,7 @@ document.getElementById('btn-gps-place').addEventListener('click', ()=>{
     if(!state.satPositions) state.satPositions = {};
     state.satPositions[id] = {lat:latitude, lng:longitude, gpsAccuracy:genau};
     delete state.deletedSatPositions[id];
+    protokollEintrag('lage', id, `per GPS gesetzt (±${genau} m)`);
     saveState();
     renderSatMarkers();
     nachDemSetzen(id, `GPS-Position gesetzt (±${genau} m).`);
@@ -1180,6 +1183,7 @@ document.getElementById('map-wrap').addEventListener('click', (e)=>{
   x = Math.max(0, Math.min(100, parseFloat(imgPct.x.toFixed(2))));
   y = Math.max(0, Math.min(100, parseFloat(imgPct.y.toFixed(2))));
   state.positions[selectedForPlacement] = {x, y};
+  protokollEintrag('lage', selectedForPlacement, 'im Lageplan-Foto gesetzt');
   saveState();
   renderPins();
   nachDemSetzen(selectedForPlacement, 'Position gespeichert.');
@@ -1374,6 +1378,7 @@ function makePinDraggable(pin, id, editing){
       const ip = _toImg(cx, cy);
       const existing = state.positions[id] || {};
       state.positions[id] = Object.assign({}, existing, {x: Math.round(ip.x*100)/100, y: Math.round(ip.y*100)/100});
+      protokollEintrag('lage', id, 'im Lageplan-Foto verschoben');
       saveState();
       document.getElementById('place-status').textContent = 'Position verschoben';
     } else if(!placeMode){

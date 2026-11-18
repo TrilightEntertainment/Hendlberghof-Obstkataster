@@ -110,6 +110,14 @@ function doUndo(){
     else state.karte[data.id] = data.vorher;
     saveState();
     if(typeof zeichneKarte === 'function'){ zeichneKarte(); renderLageFilter(); }
+  } else if(type==='hinweis'){
+    /* Hinweis doch nicht erledigt (v152) */
+    if(!state.hinweise) state.hinweise = {};
+    state.hinweise[data.key] = data.vorher;
+    saveState();
+    if(document.getElementById('hw-block') && typeof hinweisNeuZeichnen === 'function') hinweisNeuZeichnen(data.vorher.baum);
+    if(typeof renderBaumTable === 'function') renderBaumTable();
+    if(typeof eingangZahlZeigen === 'function') eingangZahlZeigen();
   } else if(type==='baumEdits'){
     /* Standorte prüfen (v139): vorherige baumEdits je Schlüssel, null = keiner */
     Object.keys(data.vorher).forEach(k => {
@@ -187,7 +195,7 @@ function loadState(){
       return parsed;
     }
   }catch(e){ console.error('State corrupted, resetting:', e); setTimeout(()=>showToast('Gespeicherte Daten beschädigt — Zurückgesetzt.','error',5000),500); }
-  return { positions: Object.assign({}, SEED_POSITIONS), sukzession:{}, ernten:{}, verifiziert:{}, customTrees:[], baumEdits:{}, sortenEdits:{}, importLog:[], importSnapshots:[], phaenologie:{}, sortenSichtbar:{}, preislisten:{}, bestellungen:[], satPositions:{}, deletedSatPositions:{}, obstarten:{}, merklisten:{}, produktion:{}, betrieb:{}, karte:{} };
+  return { positions: Object.assign({}, SEED_POSITIONS), sukzession:{}, ernten:{}, verifiziert:{}, customTrees:[], baumEdits:{}, sortenEdits:{}, importLog:[], importSnapshots:[], phaenologie:{}, sortenSichtbar:{}, preislisten:{}, bestellungen:[], satPositions:{}, deletedSatPositions:{}, obstarten:{}, merklisten:{}, produktion:{}, betrieb:{}, karte:{}, hinweise:{}, protokoll:{} };
 }
 let _saveTimer = null;
 function saveState(){
@@ -223,6 +231,8 @@ function initState(){
   if(!state.betrieb) state.betrieb = {};
   if(!state.karte) state.karte = {};   /* Kartenobjekte aus der App (v123), Vorrang vor data/flaechen.json */
   if(!state.fruehereBaeume) state.fruehereBaeume = {};
+  if(!state.hinweise) state.hinweise = {};     /* Hinweise an Volkmar (v152), privat */
+  if(!state.protokoll) state.protokoll = {};   /* wer hat was eingetragen (v152), privat */
   invalidateTreeCache();
 }
 
@@ -385,6 +395,7 @@ function zustandNachFernaenderung(){
     renderSatMarkers();
     if(typeof zeichneKarte === 'function' && !(typeof _kb !== 'undefined' && _kb)) zeichneKarte();
   }
+  if(typeof eingangZahlZeigen === 'function') eingangZahlZeigen();
 }
 
 /* ---------- Betriebsmodus (A1) ----------
@@ -577,6 +588,20 @@ function getAllTrees(){
   return _treeList;
 }
 function getTree(id){ return getTreeMap().get(id); }
+
+/* ---------- Protokoll (v152) ----------
+   Was Helfer eintragen (Ernte, Beobachtung, Lage), mit Name und Zeit – für den
+   Eingang des Admins. Liegt als private Art kataster_protokoll am Server und
+   nicht in den Einträgen selbst: Ernten und Lagen sind ohne Anmeldung lesbar,
+   die Namen der Helfer gehören dort nicht hin. Was Volkmar selbst einträgt,
+   kommt nicht ins Protokoll. */
+function protokollEintrag(art, baum, text){
+  if(typeof isMitarbeiter !== 'function' || !isMitarbeiter() || !state) return;
+  if(!state.protokoll) state.protokoll = {};
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  state.protokoll[id] = { zeit:new Date().toISOString(), von:(typeof hofWer === 'function' ? hofWer() : 'Helfer'),
+    art, baum:String(baum || ''), text:String(text || '').slice(0, 300) };
+}
 
 /* ---------- Mehrsortenbäume (v150) ----------
    Ein Baum, mehrere Sorten – auch verschiedene Obstarten (Volkmar 18.11.2026).

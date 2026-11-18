@@ -617,6 +617,20 @@
   body[data-rolle="admin"] .nur-admin,body[data-rolle="helfer"] .nur-helfer,
   body[data-rolle="admin"] .nur-angemeldet,body[data-rolle="helfer"] .nur-angemeldet{display:revert;}
   body[data-rolle="admin"] .nur-gast,body[data-rolle="helfer"] .nur-gast{display:none;}
+  /* Eingang und Hinweise (v152) */
+  .nav-zahl{position:absolute;top:5px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--stroh);color:#28362A;font-size:10.5px;font-weight:700;line-height:17px;text-align:center;}
+  .btn-login-toggle:has(.nav-zahl) .nav-punkt{display:none;}
+  .kat-eingang.hat-neues{border-left:3px solid var(--stroh);}
+  .eingang-zahl{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border:1px solid var(--stroh);border-radius:11px;font-family:inherit;font-size:.8rem;text-align:center;color:var(--waldrand);vertical-align:middle;}
+  .hw-block{margin:8px 0 4px;}
+  .hw-eintrag{border-left:2px solid var(--stroh);padding:6px 0 6px 12px;margin:6px 0;}
+  .hw-text{font-size:.92rem;color:var(--text);line-height:1.45;white-space:pre-wrap;}
+  .hw-meta{font-size:.8rem;color:var(--muted);margin-top:3px;}
+  .hw-neu{margin:4px 0 6px;}
+  .hw-neu[hidden],.hw-form[hidden]{display:none;}
+  .hw-form textarea{width:100%;min-height:70px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:16px;resize:vertical;margin:4px 0 6px;}
+  .eingang .empty{padding:8px 0;font-size:.88rem;}
+  .eingang-gesehen{margin-top:10px;}
   .name-wahl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;}
   .name-wahl button{background:none;border:1px solid var(--stroh);border-radius:16px;padding:6px 14px;font:inherit;font-size:.9rem;color:var(--waldrand);cursor:pointer;}
   .name-erklaerung{font-size:.88rem;color:var(--muted);margin:4px 0 12px;line-height:1.45;}
@@ -1510,10 +1524,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=151"></script>
-<script src="js/kataster.js?v=151"></script>
-<script src="js/lageplan.js?v=151"></script>
-<script src="js/start.js?v=151"></script>
+<script src="js/kern.js?v=152"></script>
+<script src="js/kataster.js?v=152"></script>
+<script src="js/lageplan.js?v=152"></script>
+<script src="js/start.js?v=152"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1525,11 +1539,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=151"></script>
-<script src="js/shop.js?v=151"></script>
-<script src="js/konfigurator.js?v=151"></script>
-<script src="js/pruefung.js?v=151"></script>
-<script src="js/baumfinder.js?v=151"></script>
-<script src="js/hofsync.js?v=151"></script>
+<script src="js/berater.js?v=152"></script>
+<script src="js/shop.js?v=152"></script>
+<script src="js/konfigurator.js?v=152"></script>
+<script src="js/pruefung.js?v=152"></script>
+<script src="js/baumfinder.js?v=152"></script>
+<script src="js/hofsync.js?v=152"></script>
 </body>
 </html>

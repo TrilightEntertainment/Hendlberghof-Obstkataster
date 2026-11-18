@@ -112,6 +112,7 @@ function applyEditModeUI(){
   /* Beim An- und Abmelden wechselt die Merkliste den Topf (A3) — die Ansicht
      muss dem folgen, sonst zeigt sie die Liste des anderen Zustands. */
   if(typeof merklistenNeuLaden === 'function') merklistenNeuLaden();
+  if(typeof eingangZahlZeigen === 'function') eingangZahlZeigen();
 }
 
 /* Anmeldung (seit v149 über den eigenen Server, hofsync.js): ein Passwort, die Rolle ergibt sich daraus.
