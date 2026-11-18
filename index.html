@@ -650,6 +650,8 @@
   .af-erledigt{margin-top:6px;padding:6px 14px;}
   .af-fertig{border-left-color:var(--waldrand);}
   .af-form .txt{display:block;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:16px;margin:0 0 6px;background:#fff;}
+  /* Diese Woche im Obstgarten (v157) */
+  .kal-gruppe{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 2px;}
   .eingang .empty{padding:8px 0;font-size:.88rem;}
   .eingang-gesehen{margin-top:10px;}
   /* Anfrageformular (v153) */
@@ -1430,6 +1432,10 @@ Keine Internetverbindung — Offline-Modus
 <dd>Ganz oben im Kataster oder über das Personen-Symbol. Dort stehen Anfragen von Kunden, Hinweise und erledigte Aufgaben der Helfer und was sie eingetragen haben. Die Zahl am Personen-Symbol zeigt, wie viel Neues da ist.</dd>
 <dt>Aufgabe an Helfer</dt>
 <dd>Eingang → „Neue Aufgabe“: was zu tun ist, wenn nötig Bäume (z. B. 940–945), Ort und für wen. Erledigte Aufgaben erscheinen im Eingang mit Namen; „ablegen“ räumt sie weg.</dd>
+<dt>Diese Woche im Obstgarten</dt>
+<dd>Im Eingang: was diese und nächste Woche zu pflücken ist, was genussreif wird und wessen Genussreife bald endet – je Sorte, nur ausgepflanzte Bäume. Jeden Montag ab 7 Uhr kommt dasselbe als Mail. Das Datum kommt aus deinen Ernten (mit Holunderblüte), sonst aus der Beschreibung.</dd>
+<dt>Ernte im Hofbuch</dt>
+<dd>Jede Ernte am Baum steht automatisch auch im Erntebuch des Hofbuchs, unter der Obstart. Datum und Menge änderst du im Kataster; Verwendung, Charge und Arbeitszeit ergänzt du im Hofbuch.</dd>
 <dt>Neuer Baum</dt>
 <dd>Kataster → „Neuer Baum“. Bei einer bekannten Sorte füllen sich die Felder selbst. <b>Mehrsortenbaum:</b> als ID die Nummer der ersten Veredelung, die übrigen im Block „Weitere Sorten am selben Baum“ – jede mit der Nummer ihres Etiketts.</dd>
 <dt>Baum bearbeiten</dt>
@@ -1572,10 +1578,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=156"></script>
-<script src="js/kataster.js?v=156"></script>
-<script src="js/lageplan.js?v=156"></script>
-<script src="js/start.js?v=156"></script>
+<script src="js/kern.js?v=157"></script>
+<script src="js/kataster.js?v=157"></script>
+<script src="js/lageplan.js?v=157"></script>
+<script src="js/start.js?v=157"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1587,11 +1593,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=156"></script>
-<script src="js/shop.js?v=156"></script>
-<script src="js/konfigurator.js?v=156"></script>
-<script src="js/pruefung.js?v=156"></script>
-<script src="js/baumfinder.js?v=156"></script>
-<script src="js/hofsync.js?v=156"></script>
+<script src="js/berater.js?v=157"></script>
+<script src="js/shop.js?v=157"></script>
+<script src="js/konfigurator.js?v=157"></script>
+<script src="js/pruefung.js?v=157"></script>
+<script src="js/baumfinder.js?v=157"></script>
+<script src="js/hofsync.js?v=157"></script>
 </body>
 </html>

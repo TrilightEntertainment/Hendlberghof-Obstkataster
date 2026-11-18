@@ -2671,6 +2671,7 @@ function eingangZahl(){
 /* Zahl am Personen-Symbol – sichtbar in jedem Reiter. */
 function eingangZahlZeigen(){
   const n = isAdmin() ? eingangZahl() : (state && isMitarbeiter() ? meineAufgaben().length : 0);
+  if(isAdmin()) erntekalenderBald();
   document.querySelectorAll('.btn-login-toggle').forEach(b => {
     let z = b.querySelector('.nav-zahl');
     if(!n){ if(z) z.remove(); return; }
@@ -2699,7 +2700,7 @@ function renderEingang(){
   return `<div class="kat-kopf">
       <button type="button" class="kat-zurueck" onclick="katArtWaehlen('')">${SVG_ZURUECK}<span>Alle Obstarten</span></button>
       <h2 class="kat-titel">Eingang</h2>
-      <div class="kat-untertitel">Anfragen von Kunden, Hinweise, Aufgaben und was Helfer eingetragen haben</div>
+      <div class="kat-untertitel">Anfragen von Kunden, Hinweise, Aufgaben, diese Woche im Obstgarten und was Helfer eingetragen haben</div>
     </div>
     <div class="kat-liste eingang">
       <div class="kat-sorte">
@@ -2719,6 +2720,7 @@ function renderEingang(){
           </div>`).join('') : '<div class="empty">Keine offenen Hinweise.</div>'}
       </div>
       ${aufgabenEingangHtml()}
+      ${kalWocheHtml()}
       <div class="kat-sorte">
         <div class="kat-sorte-kopf"><span>Aus der Prüfung</span><span>${bereit}</span></div>
         ${bereit ? `<button type="button" class="kat-art" onclick="activateTab('pruefung')">
@@ -2861,6 +2863,122 @@ function aufgabenErledigteAblegen(){
   aufgabeNachAenderung();
   showToast(`${fertig.length} erledigte Aufgaben abgelegt`, 'success');
 }
+/* =========================================================================
+   Erntekalender und „Diese Woche im Obstgarten“ (v157)
+   =========================================================================
+   Beschlossen 26.10.2026: nur für Volkmar, als Wochenübersicht (Montag 7 Uhr
+   per Mail, dazu im Eingang), nur ausgepflanzte Bäume, je Sorte:
+   - Pflücken: Holunder-Vorhersage aus den eigenen Ernten, sonst Mittel der
+     eigenen Ernten, sonst laut Beschreibung (Pflückwert „10,5“).
+   - Genussreife ab/bis (Monate aus genuss_von/genuss_bis), nur für Sorten,
+     die in dem Jahr geerntet wurden – und ab der eigenen Ernte gerechnet:
+     War die Ernte früher oder später als erwartet, verschiebt sich das Fenster.
+   Der Kalender liegt als kataster_erinnerung „kalender“ am Server; daraus
+   schreibt der Server montags die Mail. */
+const _KAL_TAG = 864e5;
+function kalIso(d){ return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function kalAusIso(iso){ const [j, m, t] = String(iso).split('-').map(Number); return new Date(j, (m || 1) - 1, t || 1); }
+function kalPflueckDatum(wert, jahr){
+  let w = String(wert || '').trim();
+  if(/^\d{1,2}$/.test(w)) w = `${w},5`;
+  if(!/^\d{1,2},\d$/.test(w)) return null;
+  const tag = pfluckWertToTag(w, jahr);
+  return tag ? new Date(jahr, 0, tag) : null;
+}
+function erntekalender(){
+  const jetzt = new Date(), jahr = jetzt.getFullYear();
+  const sorten = {};
+  getAllTrees().forEach(t => {
+    if(!t.ausgepflanzt || t.id_placeholder) return;
+    baumSorten(t).forEach(s => {
+      if(!s.sorte || s.zustand === 'ausgefallen') return;
+      const e = sorten[s.sorte] || (sorten[s.sorte] = { sorte:s.sorte, baeume:[], bspBaum:null, ernten:{} });
+      e.baeume.push(String(s.nr || t.id));
+      if(s.haupt){
+        if(!e.bspBaum) e.bspBaum = t;
+        (state.ernten[t.id] || []).forEach(x => { const j = String(x.datum || '').slice(0, 4);
+          if(/^\d{4}$/.test(j) && (!e.ernten[j] || x.datum < e.ernten[j])) e.ernten[j] = String(x.datum).slice(0, 10); });
+      }
+    });
+  });
+  const ereignisse = [];
+  Object.values(sorten).forEach(e => {
+    const b = e.bspBaum || {};
+    const info = mitSorte(getSorte(e.sorte), { pflueckzeitpunkt:b.pflueckzeitpunkt, pflueck_reifezeit:b.pflueck_reifezeit, genuss_von:b.genuss_von, genuss_bis:b.genuss_bis });
+    const baeume = e.baeume.sort((a, c) => a.localeCompare(c, 'de', {numeric:true}));
+    const erwartet = j => {
+      const vh = j === jahr ? predictErnte(e.sorte) : null;
+      if(vh) return { datum:kalPflueckDatum(vh.wert, j), quelle:'holunder' };
+      const mi = calcPfluckMittel(e.sorte);
+      if(mi) return { datum:kalPflueckDatum(mi.wert, j), quelle:'ernten' };
+      return { datum:kalPflueckDatum(info.pflueckzeitpunkt || info.pflueck_reifezeit, j), quelle:'beschreibung' };
+    };
+    const p = erwartet(jahr);
+    if(p.datum) ereignisse.push({ art:'pflueck', datum:kalIso(p.datum), sorte:e.sorte, baeume, quelle:p.quelle });
+    const von = parseInt(info.genuss_von, 10), bis = parseInt(info.genuss_bis, 10);
+    if(!(von >= 1 && von <= 12 && bis >= 1 && bis <= 12)) return;
+    [jahr - 1, jahr].forEach(j => {
+      const geerntet = e.ernten[String(j)];
+      if(!geerntet) return;
+      const ew = erwartet(j).datum;
+      const pm = ew ? ew.getMonth() + 1 : von;
+      let ab = new Date(von < pm - 1 ? j + 1 : j, von - 1, 1);
+      let ende = new Date(ab.getFullYear() + (bis < von ? 1 : 0), bis, 0);
+      if(ew){ const verschub = Math.round((kalAusIso(geerntet) - ew) / _KAL_TAG);
+        ab = new Date(ab.getTime() + verschub * _KAL_TAG); ende = new Date(ende.getTime() + verschub * _KAL_TAG); }
+      ereignisse.push({ art:'genuss_ab', datum:kalIso(ab), sorte:e.sorte, baeume, quelle:'ernten' });
+      ereignisse.push({ art:'genuss_bis', datum:kalIso(ende), sorte:e.sorte, baeume, quelle:'ernten' });
+    });
+  });
+  return ereignisse.sort((a, c) => a.datum.localeCompare(c.datum) || a.sorte.localeCompare(c.sorte, 'de'));
+}
+/* Beim Admin ablegen, nur wenn sich etwas geändert hat (sonst Abgleich ohne Ende). */
+let _kalTimer = null;
+function erntekalenderBald(){
+  clearTimeout(_kalTimer);
+  _kalTimer = setTimeout(() => {
+    if(!isAdmin() || !state || !window.__dataReady) return;
+    let ereignisse;
+    try { ereignisse = erntekalender(); } catch(e){ console.warn('Erntekalender', e); return; }
+    if(!state.erinnerung) state.erinnerung = {};
+    const alt = state.erinnerung.kalender;
+    if(alt && JSON.stringify(alt.ereignisse) === JSON.stringify(ereignisse)) return;
+    state.erinnerung.kalender = { stand:new Date().toISOString(), ereignisse };
+    saveState();
+  }, 3000);
+}
+const KAL_QUELLE = { ernten:'aus deinen Ernten', holunder:'Holunder-Vorhersage', beschreibung:'laut Beschreibung' };
+function kalWocheTeile(){
+  const heute = new Date();
+  const mo = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() - ((heute.getDay() + 6) % 7));
+  const plus = n => kalIso(new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + n));
+  const a = kalIso(mo), w1 = plus(7), w2 = plus(14);
+  const teile = { pflueck:[], pflueck_bald:[], genuss_ab:[], genuss_bis:[] };
+  erntekalender().forEach(e => {
+    if(e.art === 'pflueck' && e.datum >= a && e.datum < w1) teile.pflueck.push(e);
+    else if(e.art === 'pflueck' && e.datum >= w1 && e.datum < w2) teile.pflueck_bald.push(e);
+    else if(e.art === 'genuss_ab' && e.datum >= a && e.datum < w1) teile.genuss_ab.push(e);
+    else if(e.art === 'genuss_bis' && e.datum >= a && e.datum < w2) teile.genuss_bis.push(e);
+  });
+  return teile;
+}
+function kalWocheHtml(){
+  let teile;
+  try { teile = kalWocheTeile(); } catch(e){ return ''; }
+  const TITEL = { pflueck:'Pflücken diese Woche', pflueck_bald:'Pflücken nächste Woche', genuss_ab:'Jetzt genussreif (aus dem Lager)', genuss_bis:'Genussreife endet bald' };
+  const wtag = iso => { const d = kalAusIso(iso); return `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()]} ${d.getDate()}.${d.getMonth() + 1}.`; };
+  const gruppen = Object.keys(TITEL).filter(k => teile[k].length).map(k => `<div class="kal-gruppe">${TITEL[k]}</div>
+      ${teile[k].map(e => `<div class="hw-eintrag kal-eintrag">
+          <div class="hw-text"><button type="button" class="ka-link inline" onclick="openSortenModal('${escAttr(e.sorte)}')">${escHtml(e.sorte)}</button> · ${escHtml(wtag(e.datum))}</div>
+          <div class="hw-meta">${e.baeume.slice(0, 12).map(id => getTree(id) ? `<button type="button" class="ka-link inline" onclick="openBaumModal('${escAttr(id)}')">${escHtml(id)}</button>` : escHtml(id)).join(', ')}${e.baeume.length > 12 ? ' …' : ''} · ${escHtml(KAL_QUELLE[e.quelle] || '')}</div>
+        </div>`).join('')}`).join('');
+  return `<div class="kat-sorte">
+      <div class="kat-sorte-kopf"><span>Diese Woche im Obstgarten</span><span></span></div>
+      ${gruppen || '<div class="empty">Diese und nächste Woche steht nichts an.</div>'}
+      <div class="hw-meta kal-hinweis">Jeden Montag ab 7 Uhr auch als Mail an den Hof.</div>
+    </div>`;
+}
+
 function aufgabenEingangHtml(){
   const offen = offeneAufgaben(), fertig = erledigteAufgaben();
   return `<div class="kat-sorte">
