@@ -31,7 +31,7 @@ const HOF_TAKT_MS = 30000;
 const HOF_HELFER_SCHREIBEN = ['kataster_lage', 'kataster_lage_weg', 'kataster_fotolage', 'kataster_ernte',
   'kataster_sukzession', 'kataster_phaenologie', 'kataster_pruefergebnis', 'kataster_prueffund',
   'kataster_hinweis', 'kataster_protokoll', 'kataster_aufgabe'];
-const HOF_HELFER_LESEN_PRIVAT = ['kataster_pruefliste', 'kataster_pruefinfo', 'kataster_pruefergebnis', 'kataster_prueffund',
+const HOF_HELFER_LESEN_PRIVAT = ['kataster_ernte', 'kataster_pruefliste', 'kataster_pruefinfo', 'kataster_pruefergebnis', 'kataster_prueffund',
   'kataster_hinweis', 'kataster_protokoll', 'kataster_aufgabe'];
 
 /* Fächer: wo die Angabe im Gerät liegt und als welche Art sie am Server steht.
@@ -48,7 +48,7 @@ const HOF_FAECHER = [
   _hofState('customTrees', 'kataster_eigenbaum', 'liste', {feld: 'id'}),
   _hofState('sortenEdits', 'kataster_sortenangaben', 'map'),
   _hofState('karte', 'kataster_karte', 'map'),
-  _hofState('ernten', 'kataster_ernte', 'map'),
+  _hofState('ernten', 'kataster_ernte', 'map', {privat: true}),          /* v158: Erntemengen nur angemeldet (Betriebsdaten) */
   _hofState('phaenologie', 'kataster_phaenologie', 'map'),
   _hofState('sukzession', 'kataster_sukzession', 'map'),
   _hofState('verifiziert', 'kataster_verifiziert', 'map'),
