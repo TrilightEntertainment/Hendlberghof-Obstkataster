@@ -291,11 +291,28 @@ function katWuchsWaehlen(w){ _katWuchs = w || ''; renderBaumTable(); }
 const SVG_WEITER = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="9 6 15 12 9 18"/></svg>`;
 const SVG_ZURUECK = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 6 9 12 15 18"/></svg>`;
 
+/* ---------- Baumform für Besucher (v154) ----------
+   Besucher sehen statt „MM106“ die Baumform (Volkmar 18.11.2026). Eingetragen
+   im Feld „Baumform“, sonst aus der Wuchsstärke der Unterlage geschätzt:
+   schwach → Spindel, mittel → Halbstamm, stark → Hochstamm. */
+const BAUMFORMEN = ['Hochstamm', 'Halbstamm', 'Spindel', 'Busch', 'Säule'];
+const BAUMFORM_NACH_WUCHS = { schwach:'Spindel', mittel:'Halbstamm', stark:'Hochstamm' };
+const UNTERLAGE_WUCHS_ZUSATZ = { qba:'schwach', colt:'mittel' };
+function baumformVon(t){
+  if(!t) return '';
+  if(t.baumform) return t.baumform;
+  const n = String(t.unterlage || '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+  if(!n) return '';
+  const u = typeof UNTERLAGEN_KATALOG !== 'undefined'
+    ? UNTERLAGEN_KATALOG.find(x => x.id === n || String(x.name).toLowerCase().replace(/[^a-z0-9äöüß]/g, '') === n) : null;
+  return BAUMFORM_NACH_WUCHS[u ? u.wuchs : UNTERLAGE_WUCHS_ZUSATZ[n]] || '';
+}
+
 /* Baumkarte im Stil der Prüfung (v143): goldene Nummer, Sorte in Serifen, Angaben darunter.
    Der Farbstreifen der Obstart nur in der Suche: Sonst ist die Liste schon nach Art sortiert. */
 function katBaumZeile(t, mitSorte, setzen){
   const pflueck = t.pflueckzeitpunkt || t.pflueck_reifezeit;
-  const angaben = [mitSorte ? t.frucht : '', t.unterlage, t.ausgepflanzt ? `gepflanzt ${t.ausgepflanzt}` : '', t.standort_zeile,
+  const angaben = [mitSorte ? t.frucht : '', isEditMode() ? t.unterlage : baumformVon(t), t.ausgepflanzt ? `gepflanzt ${t.ausgepflanzt}` : '', t.standort_zeile,
     pflueck ? `Pflücken ${kartePflueckText(pflueck)}` : ''].filter(Boolean).map(escHtml).join(' · ');
   const suche = !!(document.getElementById('baum-search') || {}).value;
   const farbe = suche && KARTEN_FARBEN[(t.frucht || '').toLowerCase()];
@@ -346,6 +363,16 @@ function renderKatUebersicht(alle){
             <span class="kat-art-name">Freie Plätze</span><span class="kat-art-zahl">${freiePlaetze().length} ${freiePlaetze().length === 1 ? 'Platz' : 'Plätze'} zum Nachpflanzen</span>${SVG_WEITER}</button>` : ''}
         ${isAdmin() ? `<button type="button" class="kat-art" onclick="katArtWaehlen('__standorte')">
             <span class="kat-art-name">Standorte prüfen</span><span class="kat-art-zahl">${namen} Standorte${ohneName ? ` · ${ohneName} ohne Namen` : ''}</span>${SVG_WEITER}</button>` : ''}
+      </div>`;
+  }
+  /* Besucher (v154): ein Satz, worum es geht, und die zwei häufigsten Wege. */
+  if(!angemeldet){
+    oben = `<div class="kat-intro">
+        <p>Rund ${Math.round(alle.length / 10) * 10} Obstbäume am Hendlberghof. Tippe eine Obstart an oder such oben nach Nummer, Sorte oder Standort.</p>
+        <div class="kat-intro-knoepfe">
+          <button type="button" class="btn" onclick="activateTab('sortenberater')">Baum für meinen Garten finden</button>
+          <button type="button" class="btn secondary" onclick="activateTab('lageplan')">Auf der Karte</button>
+        </div>
       </div>`;
   }
   return oben + (gruppen || '<div class="empty">Keine Bäume.</div>');
@@ -1297,8 +1324,8 @@ function renderShopBlock(sorteName, kontext){
       `<div class="shop-zeile">
          <span class="shop-preis">Vorbestellung</span>
          <span class="shop-quelle">wird auf Wunsch veredelt</span>
-         <button class="btn secondary shop-btn"
-                 onclick="event.stopPropagation();merkEigenHinzu('${sn}')">Zur Liste hinzufügen</button>
+         ${k.ohneMerken ? '' : `<button class="btn secondary shop-btn"
+                 onclick="event.stopPropagation();merkEigenHinzu('${sn}')">Zur Liste hinzufügen</button>`}
          ${kannKonfigurieren
            ? `<button class="btn secondary shop-btn"
                       onclick="event.stopPropagation();konfiguratorOeffnen('${sn}')">Baum zusammenstellen</button>`
@@ -1352,7 +1379,7 @@ function merkEigenHinzu(sorteName){
   liste.geaendert = new Date().toISOString();
   merkSpeichern();
   updateCartBadge();
-  showToast(`„${sorteName}" zur Liste hinzugefügt.`, 'success');
+  showToast(`„${sorteName}" gemerkt – deine Merkliste findest du oben beim Personen-Symbol.`, 'success', 5000);
 }
 
 /* Menge und Entfernen für die Eigenproduktions-Merkliste. Adressiert wird über
@@ -1886,7 +1913,7 @@ function openBaumModal(id, nr){
     ${!angemeldet && bestellbar ? `<button type="button" id="karte-merken" class="karte-symbol${gemerkt ? ' gemerkt' : ''}" title="Merken" aria-label="Merken" aria-pressed="${gemerkt}" onclick="karteMerken('${ti}')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>` : ''}
     ${!angemeldet ? symbol('Teilen', `karteTeilen('${ti}')`, `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15V3"/><polyline points="7 8 12 3 17 8"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>`) : ''}
     ${symbol('Als PDF speichern', `exportBaumKartePDF('${ti}')`, `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>`, ' nur-rechner')}
-    ${isAdmin() ? symbol('Bearbeiten', `editBaumWithLogin('${ti}')`, `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="14" cy="7" r="2.3"/><line x1="4" y1="14" x2="20" y2="14"/><circle cx="9" cy="14" r="2.3"/><line x1="4" y1="21" x2="20" y2="21"/><circle cx="16" cy="21" r="2.3"/></svg>`) : ''}
+    ${isAdmin() ? symbol('Bearbeiten', `editBaumWithLogin('${ti}')`, SVG_STIFT.replace(/18/g, '20')) : ''}
     ${symbol('Schließen', 'closeModal()', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`)}
   </div>`;
 
@@ -1894,7 +1921,7 @@ function openBaumModal(id, nr){
       <span class="kl-ort">${SVG_NADEL}${standort ? escHtml(standort) : '<span class="empty">Standort nicht eingetragen</span>'}</span>
       ${hatNadel ? `<button class="ka-link" onclick="showOnLageplan('${ti}', true)">Im Lageplan</button>` : `<span class="ka-info">keine Stecknadel${angemeldet ? katNadelKnopf(id, false) : ''}</span>`}
     </div>
-    ${angemeldet && isAdmin() && hatNadel ? `<button class="ka-link warn" onclick="removePosition('${ti}')">Stecknadel entfernen</button>` : ''}`;
+`;
 
   /* Mehrsortenbaum (v150): je Sorte ein Abschnitt – Etikettnummer, Sorte,
      darunter Obstart, Veredelung und Zustand, aufgeklappt die Sortenangaben. */
@@ -1922,7 +1949,7 @@ function openBaumModal(id, nr){
       ['Aus den Ernten', mittel ? `${pfluckWertToText(mittel.wert)} (${mittel.anzahl} Ernten, ${mittel.jahre.join(', ')})` : ''],
       [`Vorhersage ${jahr}`, prediction ? `${pfluckWertToText(prediction.wert)} (${prediction.abweichungTage>0?'+':''}${prediction.abweichungTage} Tage, Holunderblüte)` : '']
     ]);
-    const unterlage = t.unterlage ? ` · Unterlage <button class="ka-link inline" onclick="showUnterlageInfo('${escAttr(t.sorte||'')}')">${escHtml(t.unterlage)}</button>` : '';
+    const unterlage = t.unterlage ? ` · Unterlage <button class="ka-link inline" onclick="showUnterlageInfo('${escAttr(t.sorte||'')}')">${escHtml(t.unterlage)}</button>${baumformVon(t) ? ` · ${escHtml(baumformVon(t))}` : ''}` : (t.baumform ? ` · ${escHtml(t.baumform)}` : '');
     html = `${kopfzeile}
       <h2>${ms ? 'Mehrsortenbaum' : escHtml(t.sorte||'Unbekannte Sorte')} <span class="idbadge">${t.id_placeholder ? 'ID noch offen' : `ID ${escHtml(t.id)}`}</span></h2>
       <div class="karte-unterzeile">${escHtml(ms ? baumObstarten(t).join(', ') : (t.frucht||''))}${t.ausgepflanzt ? ` · gepflanzt ${escHtml(String(t.ausgepflanzt))}` : ''}${!ms && t.veredelt ? ` · veredelt ${escHtml(String(t.veredelt))}` : ''}${unterlage}</div>
@@ -1966,12 +1993,12 @@ function openBaumModal(id, nr){
       ${karteAbschnitt('lage', 'Wo steht er?', '', lageZeile)}
       ${karteGilden(merged)}` : `${kopfzeile}
       <h2>${escHtml(t.sorte||'Unbekannte Sorte')}</h2>
-      <div class="karte-unterzeile">${escHtml(t.frucht||'')}${merged.herkunft_jahr ? ` · ${escHtml(String(merged.herkunft_jahr))}` : ''}</div>
+      <div class="karte-unterzeile">${escHtml(t.frucht||'')}${baumformVon(t) ? ` · ${escHtml(baumformVon(t))}` : ''}${merged.herkunft_jahr ? ` · ${escHtml(String(merged.herkunft_jahr))}` : ''}</div>
       ${merged.geschmack ? `<p class="karte-kurz">${escHtml(karteSatz(merged.geschmack))}</p>` : ''}
       ${chips ? `<div class="karte-chips">${chips}</div>` : ''}
       ${karteAbschnitt('sorte', 'Sortenbeschreibung', '', karteSorteInhalt(t, merged, sorteInfo))}
       ${karteAbschnitt('lage', 'Wo steht er?', '', lageZeile)}
-      ${t.sorte ? karteAbschnitt('bestellen', 'Diesen Baum bestellen', '', renderShopBlock(t.sorte, {frucht: t.frucht})) : ''}
+      ${t.sorte ? karteAbschnitt('bestellen', 'Diesen Baum bestellen', '', renderShopBlock(t.sorte, {frucht: t.frucht, ohneMerken: true}) + (bestellbar ? '<p class="shop-hinweis karte-merk-hinweis">Merken mit dem Lesezeichen oben – die Merkliste findest du beim Personen-Symbol.</p>' : '')) : ''}
       ${karteGilden(merged)}`;
   }
   const mc = document.getElementById('modal-content');
@@ -2444,24 +2471,15 @@ function openSortenModal(sorteName){
   const msHtml = msStellen.length ? `<div class="section-title">Auf Mehrsortenbäumen</div><div class="field">${escHtml(msStellen.join(', '))}</div>` : '';
   const html = `
     <button class="close" onclick="closeModal()" aria-label="Schließen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
-    <button class="close" style="right:44px;" title="Bearbeiten" onclick="editSorteWithLogin('${safeName}')">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false" style="vertical-align:middle;">
-        <line x1="4" y1="7" x2="20" y2="7"/>
-        <circle cx="14" cy="7" r="2.3"/>
-        <line x1="4" y1="14" x2="20" y2="14"/>
-        <circle cx="9" cy="14" r="2.3"/>
-        <line x1="4" y1="21" x2="20" y2="21"/>
-        <circle cx="16" cy="21" r="2.3"/>
-      </svg>
-    </button>
-    <button class="close" style="right:76px;" title="Als PDF speichern" onclick="exportSortenKartePDF('${safeName}')">
+    ${isAdmin() ? `<button class="close" style="right:44px;" title="Bearbeiten" aria-label="Bearbeiten" onclick="editSorteWithLogin('${safeName}')">${SVG_STIFT.replace(/18/g, '20')}</button>` : ''}
+    <button class="close" style="right:${isAdmin() ? 76 : 44}px;" title="Als PDF speichern" onclick="exportSortenKartePDF('${safeName}')">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align:middle;">
         <path d="M6 9V3h12v6"/>
         <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
         <rect x="6" y="14" width="12" height="7"/>
       </svg>
     </button>
-    <button class="close" style="right:108px;" title="Teilen" onclick="shareSorte('${safeName}')">
+    <button class="close" style="right:${isAdmin() ? 108 : 76}px;" title="Teilen" onclick="shareSorte('${safeName}')">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align:middle;">
         <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
         <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>

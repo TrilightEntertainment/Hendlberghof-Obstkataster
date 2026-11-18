@@ -613,7 +613,8 @@ function renderBestellhistorie() {
     return;
   }
   const html = orders.slice().reverse().map(o=>{
-    const d = new Date(o.datum).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'});
+    /* Ohne Datum stand hier „Invalid Date“ (v154). */
+    const d = o.datum && !isNaN(new Date(o.datum)) ? new Date(o.datum).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit',year:'numeric'}) : 'ohne Datum';
     const name = `${(o.kontakt||{}).vorname||''} ${(o.kontakt||{}).nachname||''}`.trim();
     const st = orderStatus(o);
     const t = STATUS_TEXT[st] || {label:st, farbe:'#5F5E5A', bg:'#F0EDE5'};

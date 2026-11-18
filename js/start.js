@@ -132,10 +132,14 @@ function kontoMenue(ev){
   const on = isEditMode();
   const admin = isAdmin();
   const wer = typeof hofWer === 'function' ? hofWer() : '';
+  /* Merkliste (v154): vorher nur über Berater → „Selbst stöbern“ erreichbar */
+  const merkZahl = (Array.isArray(typeof bestellListe !== 'undefined' ? bestellListe : null) ? bestellListe.length : 0)
+    + (((merklistenTopf()[MERKLISTE_EIGEN] || {}).konfigurationen) || []).length;
   m.innerHTML = `
     ${on ? `<div class="konto-kopf"><b>${escHtml(wer)}</b>angemeldet als ${admin ? 'Admin' : 'Helfer'}</div>` : ''}
     ${admin ? `<button type="button" onclick="kontoMenueZu();activateTab('daten')">Daten &amp; Sicherung</button>` : ''}
     ${on && !admin ? `<button type="button" onclick="kontoMenueZu();hofHelferNameFragen()">Namen ändern</button>` : ''}
+    <button type="button" onclick="kontoMenueZu();openBestelllisteModal()">${on ? 'Merklisten' : 'Meine Merkliste'}${merkZahl ? ` (${merkZahl})` : ''}</button>
     <button type="button" onclick="kontoMenueZu();activateTab('hilfe')">Hilfe</button>
     ${on ? `<button type="button" class="konto-ab" onclick="kontoMenueZu();handleLoginToggle()">Abmelden</button>`
          : `<button type="button" onclick="kontoMenueZu();showLoginDialog()">Anmelden</button>`}`;
@@ -249,6 +253,8 @@ const FELDER = [
   {key:'frucht',     label:'Obstart',             full:false, type:'vorschlag', vorschlaege:()=>obstartVorschlaege()},
   {key:'verwendung', label:'Verwendung',          full:true,  type:'checkboxgroup', opts:VERWENDUNG_OPTIONEN},
   {key:'unterlage',  label:'Wurzelunterlage',     full:false},
+  /* v154: wie Besucher den Baum sehen; leer = aus der Unterlage geschätzt */
+  {key:'baumform',   label:'Baumform',            full:false, type:'vorschlag', placeholder:'aus der Unterlage', vorschlaege:()=>BAUMFORMEN},
   {key:'veredelt',   label:'Veredelungsjahr',     full:false},
   {key:'ausgepflanzt',label:'Pflanzjahr',         full:false},
   {key:'standort_zeile',label:'Standortzeile',    full:false},
@@ -357,13 +363,31 @@ function initFeldBegriffe(){
   });
 }
 
+/* Baum-Formular (v154): oben nur, was zum einzelnen Baum gehört. Die Angaben
+   zur Sorte (Reife, Geschmack, Verwendung …) gelten für alle Bäume der Sorte und
+   stehen zugeklappt darunter – am Baum eingetragen gehen sie der Sorte vor. */
+const BAUM_FORM_KEYS = ['id','sorte','frucht','unterlage','baumform','veredelt','ausgepflanzt','standort_zeile'];
 function buildEditForm(t, isNew, isSort){
-  const felder = isSort
-    ? FELDER.filter(f => SORTEN_EDIT_KEYS.includes(f.key))
-    : FELDER.filter(f => !f.nurSorte);
+  if(isSort){
+    return `
+    <div class="edit-form">
+      ${FELDER.filter(f => SORTEN_EDIT_KEYS.includes(f.key)).map(f => editFeldHtml(f, t, isNew)).join('')}
+    </div>`;
+  }
+  const felder = FELDER.filter(f => !f.nurSorte);
+  const baum = felder.filter(f => BAUM_FORM_KEYS.includes(f.key));
+  const sorte = felder.filter(f => !BAUM_FORM_KEYS.includes(f.key));
+  const bekannt = t && t.sorte && getSorte(t.sorte);
   return `
     <div class="edit-form">
-      ${felder.map(f=> editFeldHtml(f, t, isNew) + (!isSort && f.key === 'frucht' ? msBlockHtml(t) : '')).join('')}
+      ${baum.map(f => editFeldHtml(f, t, isNew) + (f.key === 'frucht' ? msBlockHtml(t) : '')).join('')}
+      <details class="full edit-sorte">
+        <summary>Angaben zur Sorte <span>Reife, Geschmack, Verwendung …</span></summary>
+        <p class="ms-hinweis">${bekannt
+          ? `Diese Angaben gelten für alle Bäume der Sorte ${escHtml(t.sorte)}. Hier nur eintragen, was bei diesem Baum anders ist. <button type="button" class="ka-link inline" onclick="openSortenEditForm('${escAttr(t.sorte)}')">Sorte bearbeiten</button>`
+          : 'Für diese Sorte gibt es keine eigene Sortenkarte – die Angaben gelten nur für diesen Baum.'}</p>
+        <div class="edit-form">${sorte.map(f => editFeldHtml(f, t, isNew)).join('')}</div>
+      </details>
     </div>`;
 }
 
@@ -380,7 +404,7 @@ function editFeldHtml(f, t, isNew){
           return `<div class="${cls}"><label>${f.label}</label><select name="${f.key}"><option value="">– wählen –</option>${opts}</select></div>`;
         } else if(f.type==='vorschlag'){
           const dl = `dl-edit-${f.key}`;
-          return `<div class="${cls}"><label>${f.label}</label><input type="text" name="${f.key}" list="${dl}" autocomplete="off" value="${escAttr(String(val))}" placeholder="z. B. Apfel"><datalist id="${dl}">${f.vorschlaege().map(o=>`<option value="${escAttr(o)}">`).join('')}</datalist></div>`;
+          return `<div class="${cls}"><label>${f.label}</label><input type="text" name="${f.key}" list="${dl}" autocomplete="off" value="${escAttr(String(val))}" placeholder="${escAttr(f.placeholder || 'z. B. Apfel')}"><datalist id="${dl}">${f.vorschlaege().map(o=>`<option value="${escAttr(o)}">`).join('')}</datalist></div>`;
         } else if(f.type==='checkboxgroup'){
           const current = (t && t[f.key]) || [];
           const boxes = f.opts.map(o=>`<label style="margin-right:12px;font-weight:400;display:inline-block;">
@@ -512,6 +536,7 @@ function openBaumEditForm(id){
     <div class="edit-actions">
       <button class="btn" onclick="saveBaumEdit('${id}')">Speichern</button>
       <button class="btn secondary" onclick="closeModal()">Abbrechen</button>
+      ${state.positions[id] || (state.satPositions || {})[id] ? `<button class="btn secondary" onclick="nadelEntfernenAusFormular('${escAttr(id)}')">Stecknadel entfernen</button>` : ''}
       ${t.id_placeholder ? '' : `<button class="btn secondary" onclick="baumAbsterbenForm('${id}')">Baum ist abgestorben</button>`}
       ${t.id_placeholder ? '' : `<button class="btn danger" onclick="confirmDeleteBaum('${id}')">Baum löschen</button>`}
     </div>`;
@@ -522,6 +547,12 @@ function openBaumEditForm(id){
 
 /* platzId: Nachpflanzen auf einem freien Platz. Nummer und Standort stehen schon fest,
    die Stecknadel bleibt, deshalb entfällt dort das Setzen. */
+/* Aus dem Formular (v154; vorher roter Link gleich unter dem Standort in der Baumkarte). */
+function nadelEntfernenAusFormular(id){
+  removePosition(id);
+  if(!state.positions[id] && !(state.satPositions || {})[id]) openBaumModal(id);
+}
+
 function openBaumAddForm(platzId){
   const frueher = platzId ? ((state.fruehereBaeume[platzId] || [])[0] || {}).baum || {} : null;
   const vorgabe = platzId ? { id:platzId, standort_zeile:frueher.standort_zeile || '' } : null;

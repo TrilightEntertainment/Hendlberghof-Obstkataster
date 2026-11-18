@@ -617,6 +617,22 @@
   body[data-rolle="admin"] .nur-admin,body[data-rolle="helfer"] .nur-helfer,
   body[data-rolle="admin"] .nur-angemeldet,body[data-rolle="helfer"] .nur-angemeldet{display:revert;}
   body[data-rolle="admin"] .nur-gast,body[data-rolle="helfer"] .nur-gast{display:none;}
+  /* Daten & Sicherung (v154) */
+  #tab-daten .daten-karte{max-width:640px;margin:0 0 16px;}
+  #tab-daten .daten-ohne-rahmen{background:none;border:none;padding:0;}
+  .daten-gruppe{max-width:640px;}
+  .daten-gruppe>.ka-inhalt,.daten-gruppe>.daten-karte{margin-top:4px;}
+  #tab-daten .daten-gruppe:last-of-type{border-bottom:1px solid var(--stroh);}
+  /* Baum-Formular: Sortenangaben zugeklappt (v154) */
+  .edit-sorte{border-top:1px solid var(--stroh);padding-top:4px;}
+  .edit-sorte>summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--waldrand);font-size:.95rem;}
+  .edit-sorte>summary span{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:6px;}
+  .edit-sorte .edit-form{margin-top:6px;}
+  /* Besucher-Kopfzeile im Kataster (v154) */
+  .kat-intro{border:1px solid var(--stroh);border-radius:12px;background:#fff;padding:14px 16px;margin:0 0 14px;}
+  .kat-intro p{margin:0 0 12px;font-size:.95rem;line-height:1.5;color:var(--text);}
+  .kat-intro-knoepfe{display:flex;flex-wrap:wrap;gap:8px;}
+  .karte-merk-hinweis{display:block;margin:8px 0 0;font-size:.82rem;}
   /* Eingang und Hinweise (v152) */
   .nav-zahl{position:absolute;top:5px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--stroh);color:#28362A;font-size:10.5px;font-weight:700;line-height:17px;text-align:center;}
   .btn-login-toggle:has(.nav-zahl) .nav-punkt{display:none;}
@@ -1196,14 +1212,25 @@ Keine Internetverbindung — Offline-Modus
 
   <!-- DATEN & SICHERUNG -->
   <section id="tab-daten" style="display:none;">
-    <div class="card" style="max-width:640px;margin-bottom:16px;" id="card-umzug">
-      <h3>Umzug: Daten einspielen</h3>
-      <p class="snippet">Einmalig am Umzugstag: die Datei aus „Für den Umzug sichern“ wählen. Sie kommt auf den eigenen Server,
-      danach zeigt jedes Gerät denselben Stand. Diese Karte verschwindet nach dem Umzug wieder.</p>
-      <label class="btn">Umzugsdatei wählen<input type="file" accept="application/json,.json" hidden onchange="umzugDateiGewaehlt(this)"></label>
-      <div id="umzug-ergebnis" class="snippet" style="margin-top:8px;"></div>
+    <!-- Nach Häufigkeit geordnet (v154): Bestellungen und Etiketten oben, Seltenes in zugeklappten Gruppen. -->
+    <div class="card daten-karte" id="card-bestellhistorie">
+      <h3>Bestellungen</h3>
+      <p class="snippet">Bisherige Bestellungen. Details anzeigen oder stornieren.</p>
+      <div id="bestellhistorie-list"></div>
     </div>
-    <div class="card" style="max-width:640px;margin-bottom:16px;" id="card-helfer">
+    <div class="card daten-karte" id="card-etiketten">
+      <h3>QR-Etiketten f&uuml;r die B&auml;ume</h3>
+      <p class="snippet">Erzeugt ein PDF mit Etiketten: QR-Code, ID, Sorte und Obstart. Wer am Baum
+      scannt, landet direkt auf dessen Karte &mdash; nicht in der Gesamtliste.</p>
+      <div id="etiketten-admin"></div>
+    </div>
+    <div class="daten-karte daten-ohne-rahmen">
+<details class="karte-abschnitt phaeno-box" id="phaeno-box" data-merk="phaeno" hidden>
+  <summary><span class="ka-kopf"><span class="ka-titel">Phänologie</span><span class="ka-info">für die Vorhersage<span class="ka-pfeil"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"/></svg></span></span></span></summary>
+  <div class="ka-inhalt"></div>
+</details>
+    </div>
+    <div class="card daten-karte" id="card-helfer">
       <h3>Helfer-Zugang</h3>
       <p class="snippet">Ein gemeinsames Passwort für alle Helfer: prüfen, Angaben korrigieren, GPS setzen, Ernte und Pflege eintragen.
       Ins Kataster übernehmen, löschen, Sorten, Karte und Einstellungen bleiben beim Admin. Reist jemand ab, hier ein neues
@@ -1214,13 +1241,9 @@ Keine Internetverbindung — Offline-Modus
       </form>
       <div id="helfer-pw-ergebnis" class="snippet" style="margin-top:8px;"></div>
     </div>
-    <div style="max-width:640px;margin-bottom:16px;">
-<details class="karte-abschnitt phaeno-box" id="phaeno-box" data-merk="phaeno" hidden>
-  <summary><span class="ka-kopf"><span class="ka-titel">Phänologie</span><span class="ka-info">für die Vorhersage<span class="ka-pfeil"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"/></svg></span></span></span></summary>
-  <div class="ka-inhalt"></div>
-</details>
-    </div>
-    <div class="card" style="max-width:640px;margin-bottom:16px;">
+    <details class="karte-abschnitt daten-gruppe">
+      <summary><span class="ka-kopf"><span class="ka-titel">Export &amp; Sicherung</span><span class="ka-info"><span class="ka-pfeil"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"/></svg></span></span></span><span class="ka-vorschau">Kataster und Daten exportieren, Sicherung einspielen, Sorten importieren</span></summary>
+    <div class="card daten-karte">
       <h3>Kataster exportieren</h3>
       <p class="snippet">Exportiert die Bäume, die im Reiter Kataster gerade gezeigt werden (Obstart, Suche) – ohne Auswahl alle Bäume.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1229,7 +1252,18 @@ Keine Internetverbindung — Offline-Modus
         <button class="btn secondary" onclick="openExportDialog('baum','pdf')">PDF</button>
       </div>
     </div>
-    <div class="card" style="max-width:640px;">
+    <div class="card daten-karte">
+      <h3>Daten exportieren</h3>
+      <p class="snippet">Lädt eine Sicherungskopie (JSON) aller Positionen, Beobachtungen und Ernteeinträge herunter.
+      Alle Geräte sind bereits automatisch über die Cloud synchronisiert – dieser Export dient als unabhängiges Backup, falls damit einmal etwas schiefgehen sollte.</p>
+      <button class="btn" id="btn-export">Daten exportieren (JSON)</button>
+    </div>
+    <div class="card daten-karte">
+      <h3>Daten importieren</h3>
+      <p class="snippet">Vorsicht: überschreibt den aktuellen, mit allen Geräten synchronisierten Datenstand mit dem Inhalt der Datei. Nur zur Wiederherstellung aus einem Backup verwenden, nicht für den normalen Gebrauch.</p>
+      <input type="file" id="file-import" accept="application/json">
+    </div>
+    <div class="card daten-karte">
       <h3>Sorten importieren (Excel/CSV)</h3>
       <p class="snippet">Importiere Bäume und Sorten aus Excel (.xlsx, .xls) oder CSV (.csv, .tsv) Dateien. Du kannst eigene IDs vergeben.</p>
       <div class="import-dropzone" id="import-dropzone">
@@ -1246,44 +1280,44 @@ Keine Internetverbindung — Offline-Modus
         <div id="import-templates-list"></div>
       </div>
     </div>
-    <div class="card" style="max-width:640px;margin-top:16px;">
+    <div class="card daten-karte">
       <h3>Import-Management</h3>
       <p class="snippet">Übersicht aller bisherigen Imports. Du kannst Imports rückgängig machen oder löschen.</p>
       <div id="import-log-list"></div>
       <div id="import-snapshots-info" style="margin-top:12px;font-size:.85rem;color:var(--muted);"></div>
     </div>
-    <div class="card" style="max-width:640px;margin-top:16px;">
-      <h3>Daten exportieren</h3>
-      <p class="snippet">Lädt eine Sicherungskopie (JSON) aller Positionen, Beobachtungen und Ernteeinträge herunter.
-      Alle Geräte sind bereits automatisch über die Cloud synchronisiert – dieser Export dient als unabhängiges Backup, falls damit einmal etwas schiefgehen sollte.</p>
-      <button class="btn" id="btn-export">Daten exportieren (JSON)</button>
-    </div>
-    <div class="card" style="max-width:640px;margin-top:16px;">
-      <h3>Daten importieren</h3>
-      <p class="snippet">Vorsicht: überschreibt den aktuellen, mit allen Geräten synchronisierten Datenstand mit dem Inhalt der Datei. Nur zur Wiederherstellung aus einem Backup verwenden, nicht für den normalen Gebrauch.</p>
-      <input type="file" id="file-import" accept="application/json">
-    </div>
-    <div class="card" style="max-width:640px;margin-top:16px;" id="card-produktion">
+    </details>
+    <details class="karte-abschnitt daten-gruppe">
+      <summary><span class="ka-kopf"><span class="ka-titel">Einstellungen</span><span class="ka-info"><span class="ka-pfeil"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"/></svg></span></span></span><span class="ka-vorschau">Eigenproduktion, Preislisten, Sortenrechte, sichtbare Sortenlisten</span></summary>
+    <div class="card daten-karte" id="card-produktion">
       <h3>Eigenproduktion &amp; Betrieb</h3>
       <p class="snippet">Betriebsmodus, Preise, Saison, Kapazit&auml;t und Unterlagen. Diese Werte steuern,
       was der Konfigurator anbietet und rechnet &mdash; leere Preisfelder bedeuten &bdquo;nach Angebot&ldquo;,
       leere Kapazit&auml;tsfelder bedeuten keine Grenze.</p>
       <div id="produktion-admin"></div>
     </div>
-    <div class="card" style="max-width:640px;margin-top:16px;" id="card-etiketten">
-      <h3>QR-Etiketten f&uuml;r die B&auml;ume</h3>
-      <p class="snippet">Erzeugt ein PDF mit Etiketten: QR-Code, ID, Sorte und Obstart. Wer am Baum
-      scannt, landet direkt auf dessen Karte &mdash; nicht in der Gesamtliste.</p>
-      <div id="etiketten-admin"></div>
+    <div class="card daten-karte" id="card-preislisten">
+      <h3>Preislisten</h3>
+      <p class="snippet">Preise pro Quelle und Sorte verwalten. Werden im Sortenberater und in der Bestellliste angezeigt.</p>
+      <div id="preislisten-admin"></div>
+      <button class="btn secondary" style="margin-top:10px;" onclick="addPreisquelle()">+ Neue Quelle</button>
     </div>
-    <div class="card" style="max-width:640px;margin-top:16px;" id="card-sortenrechte">
+    <div class="card daten-karte" id="card-sortenrechte">
       <h3>Sortenrechte</h3>
       <p class="snippet">Je Sorte festlegen, ob sie selbst veredelt werden darf. &bdquo;Ungekl&auml;rt&ldquo;
       sperrt die Eigenveredelung. &Auml;nderungen hier liegen als Overlay &uuml;ber dem Katalog &mdash;
       dauerhaft werden sie erst &uuml;ber den Katalog-R&uuml;ckweg.</p>
       <div id="sortenrechte-liste"></div>
     </div>
-    <div class="card" style="max-width:640px;margin-top:16px;" id="card-overlays">
+    <div class="card daten-karte" id="card-sortenlisten-sichtbar">
+      <h3>Sortenlisten-Sichtbarkeit</h3>
+      <p class="snippet">Waehle welche Sortenlisten im Sortenberater und in der Sortenuebersicht angezeigt werden. Sortenblaetter (PDF) bleiben immer verfuegbar.</p>
+      <div id="sortenlisten-sichtbar-ctrl"></div>
+    </div>
+    </details>
+    <details class="karte-abschnitt daten-gruppe">
+      <summary><span class="ka-kopf"><span class="ka-titel">Aufräumen &amp; Einmaliges</span><span class="ka-info"><span class="ka-pfeil"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="6 9 12 15 18 9"/></svg></span></span></span><span class="ka-vorschau">Overlays aufräumen, Umzugsdatei einspielen</span></summary>
+    <div class="card daten-karte" id="card-overlays">
       <h3>Overlays aufräumen</h3>
       <p class="snippet">Was du in der App änderst, wird als Overlay über dem Katalog gespeichert und gewinnt immer.
       Sobald eine Änderung in den Katalog übernommen wurde, ist das Overlay überflüssig — und schädlich: Es verdeckt
@@ -1291,22 +1325,14 @@ Keine Internetverbindung — Offline-Modus
       enthalten oder ins Leere zeigen. Alles mit eigenen Daten bleibt unberührt.</p>
       <div id="overlay-pruefung"></div>
     </div>
-    <div class="card" style="max-width:640px;margin-top:16px;" id="card-sortenlisten-sichtbar">
-      <h3>Sortenlisten-Sichtbarkeit</h3>
-      <p class="snippet">Waehle welche Sortenlisten im Sortenberater und in der Sortenuebersicht angezeigt werden. Sortenblaetter (PDF) bleiben immer verfuegbar.</p>
-      <div id="sortenlisten-sichtbar-ctrl"></div>
+    <div class="card daten-karte" id="card-umzug">
+      <h3>Umzug: Daten einspielen</h3>
+      <p class="snippet">Einmalig am Umzugstag: die Datei aus „Für den Umzug sichern“ wählen. Sie kommt auf den eigenen Server,
+      danach zeigt jedes Gerät denselben Stand. Diese Karte verschwindet nach dem Umzug wieder.</p>
+      <label class="btn">Umzugsdatei wählen<input type="file" accept="application/json,.json" hidden onchange="umzugDateiGewaehlt(this)"></label>
+      <div id="umzug-ergebnis" class="snippet" style="margin-top:8px;"></div>
     </div>
-    <div class="card" style="max-width:640px;margin-top:16px;" id="card-preislisten">
-      <h3>Preislisten</h3>
-      <p class="snippet">Preise pro Quelle und Sorte verwalten. Werden im Sortenberater und in der Bestellliste angezeigt.</p>
-      <div id="preislisten-admin"></div>
-      <button class="btn secondary" style="margin-top:10px;" onclick="addPreisquelle()">+ Neue Quelle</button>
-    </div>
-    <div class="card" style="max-width:640px;margin-top:16px;" id="card-bestellhistorie">
-      <h3>Bestellhistorie</h3>
-      <p class="snippet">Bisherige Bestellungen. Details anzeigen oder stornieren.</p>
-      <div id="bestellhistorie-list"></div>
-    </div>
+    </details>
   </section>
 
   <!-- BESTANDSPRÜFUNG — nur angemeldet, Logik in js/pruefung.js -->
@@ -1533,10 +1559,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=153"></script>
-<script src="js/kataster.js?v=153"></script>
-<script src="js/lageplan.js?v=153"></script>
-<script src="js/start.js?v=153"></script>
+<script src="js/kern.js?v=154"></script>
+<script src="js/kataster.js?v=154"></script>
+<script src="js/lageplan.js?v=154"></script>
+<script src="js/start.js?v=154"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1548,11 +1574,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=153"></script>
-<script src="js/shop.js?v=153"></script>
-<script src="js/konfigurator.js?v=153"></script>
-<script src="js/pruefung.js?v=153"></script>
-<script src="js/baumfinder.js?v=153"></script>
-<script src="js/hofsync.js?v=153"></script>
+<script src="js/berater.js?v=154"></script>
+<script src="js/shop.js?v=154"></script>
+<script src="js/konfigurator.js?v=154"></script>
+<script src="js/pruefung.js?v=154"></script>
+<script src="js/baumfinder.js?v=154"></script>
+<script src="js/hofsync.js?v=154"></script>
 </body>
 </html>
