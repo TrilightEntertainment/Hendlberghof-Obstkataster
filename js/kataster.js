@@ -2254,9 +2254,9 @@ function logSpeichern(art, id){
   } else {
     quelle[id].push(eintrag);
   }
-  protokollEintrag(art === 'sukz' ? 'beob' : 'ernte', id,
-    (bearb ? 'geändert: ' : '') + (art === 'sukz' ? eintrag.text
-      : [eintrag.menge !== null ? `${String(eintrag.menge).replace('.', ',')} kg` : '', eintrag.bemerkung].filter(Boolean).join(' · ')));
+  const protText = art === 'sukz' ? eintrag.text
+    : [eintrag.menge !== null ? `${String(eintrag.menge).replace('.', ',')} kg` : '', eintrag.bemerkung].filter(Boolean).join(' · ');
+  protokollEintrag(art === 'sukz' ? 'beob' : 'ernte', id, `${bearb ? 'geändert: ' : ''}${protText}`);
   saveState();
   showToast(bearb ? 'Änderung gespeichert' : LOG_ARTEN[art].gespeichert, 'success');
   logZuruecksetzen(art, id);
@@ -2625,7 +2625,7 @@ function eingangZahlZeigen(){
     let z = b.querySelector('.nav-zahl');
     if(!n){ if(z) z.remove(); return; }
     if(!z){ z = document.createElement('span'); z.className = 'nav-zahl'; z.setAttribute('aria-hidden', 'true'); b.appendChild(z); }
-    z.textContent = n > 99 ? '99+' : String(n);
+    z.textContent = n > 99 ? `99+` : String(n);
   });
 }
 function eingangKarteHtml(){
