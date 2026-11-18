@@ -604,6 +604,22 @@
   .nav-symbol{position:relative;display:inline-flex!important;align-items:center;justify-content:center;}
   .nav-punkt{display:none;position:absolute;top:9px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--stroh);}
   .btn-login-toggle.angemeldet .nav-punkt{display:block;}
+  /* Kontomenü (v151) */
+  .konto-menue{position:fixed;right:8px;top:60px;z-index:1200;min-width:230px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 24px rgba(40,54,42,.14);padding:6px 0;}
+  .konto-menue[hidden]{display:none;}
+  .konto-kopf{padding:8px 16px 10px;font-size:.82rem;color:var(--muted);border-bottom:1px solid var(--border);margin-bottom:4px;line-height:1.4;}
+  .konto-kopf b{display:block;color:var(--waldrand);font-size:.95rem;}
+  .konto-menue button{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:none;padding:11px 16px;font:inherit;font-size:.95rem;color:var(--waldrand);cursor:pointer;}
+  .konto-menue button:hover{background:#faf7ef;color:var(--waldrand);}
+  .konto-menue button.konto-ab{color:var(--dachziegel);border-top:1px solid var(--border);margin-top:4px;}
+  /* Inhalte je Rolle (v151): body[data-rolle] = gast | helfer | admin */
+  .nur-admin,.nur-helfer,.nur-angemeldet{display:none;}
+  body[data-rolle="admin"] .nur-admin,body[data-rolle="helfer"] .nur-helfer,
+  body[data-rolle="admin"] .nur-angemeldet,body[data-rolle="helfer"] .nur-angemeldet{display:revert;}
+  body[data-rolle="admin"] .nur-gast,body[data-rolle="helfer"] .nur-gast{display:none;}
+  .name-wahl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;}
+  .name-wahl button{background:none;border:1px solid var(--stroh);border-radius:16px;padding:6px 14px;font:inherit;font-size:.9rem;color:var(--waldrand);cursor:pointer;}
+  .name-erklaerung{font-size:.88rem;color:var(--muted);margin:4px 0 12px;line-height:1.45;}
   .edit-mode-banner{
     background:#eaf3de;color:var(--waldrand);font-size:.82rem;font-weight:600;
     padding:6px 16px;display:flex;align-items:center;gap:8px;
@@ -613,7 +629,7 @@
   @media (max-width:640px){
     header{padding:calc(16px + env(safe-area-inset-top)) 16px 14px;}
     header h1{font-size:1.5rem;}
-    nav{padding:0 10px;overflow-x:auto;}
+    nav{padding:0 6px;overflow-x:auto;}
     nav button{padding:12px 11px;font-size:.85rem;white-space:nowrap;}
     main{padding:14px 12px calc(40px + env(safe-area-inset-bottom));}
     .toolbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:stretch;}
@@ -891,7 +907,7 @@
 .login-pw-wrap input{padding-right:44px !important;}
 .login-pw-zeigen{position:absolute;right:6px;top:6px;width:34px;height:30px;display:flex;align-items:center;justify-content:center;background:none;border:none;color:var(--muted);cursor:pointer;}
 .login-pw-zeigen.aktiv{color:var(--waldrand);}
-.login-senden{width:100%;padding:11px;background:var(--dachziegel);color:#fff;border:none;border-radius:8px;font-size:1rem;font-weight:600;font-family:inherit;cursor:pointer;}
+.login-senden{width:100%;padding:11px;background:var(--waldrand);color:#F1EDE2;border:1px solid var(--waldrand);border-radius:8px;font-size:1rem;font-weight:600;font-family:inherit;cursor:pointer;}
 .login-vergessen{align-self:flex-start;margin-top:14px;padding:4px 0;background:none;border:none;font:inherit;font-size:.82rem;color:var(--muted);text-decoration:underline;cursor:pointer;}
 .login-meldung{font-size:.82rem;margin-top:12px;line-height:1.45;color:var(--waldrand);}
 .login-meldung.fehler{color:var(--dachziegel);}
@@ -1069,12 +1085,13 @@ Keine Internetverbindung — Offline-Modus
   <button class="tab-btn" data-tab="sortenberater">Berater</button>
   <button class="tab-btn" data-tab="lageplan">Lageplan</button>
   <button class="tab-btn" id="tab-btn-pruefung" data-tab="pruefung" style="display:none;">Prüfung</button>
-  <button class="tab-btn" id="tab-btn-daten" data-tab="daten" style="display:none;">Daten</button>
+  <!-- Hilfe, Daten & Sicherung und An-/Abmelden im Kontomenü (v151): Die Leiste
+       passte am Handy sonst nicht in die Breite, Abmelden lag außerhalb. -->
   <span class="nav-symbole">
-    <button class="tab-btn nav-symbol" data-tab="hilfe" title="Hilfe" aria-label="Hilfe"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><line x1="12" y1="17" x2="12" y2="17.01"/></svg></button>
-    <button class="tab-btn nav-symbol btn-login-toggle" onclick="handleLoginToggle()" title="Anmelden" aria-label="Anmelden"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="nav-punkt" aria-hidden="true"></span></button>
+    <button type="button" class="tab-btn nav-symbol btn-login-toggle" onclick="kontoMenue(event)" title="Hilfe und Anmelden" aria-label="Hilfe und Anmelden" aria-haspopup="true" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="nav-punkt" aria-hidden="true"></span></button>
   </span>
 </nav>
+<div id="konto-menue" class="konto-menue" hidden></div>
 
 
 <main>
@@ -1112,7 +1129,7 @@ Keine Internetverbindung — Offline-Modus
   <!-- LAGEPLAN -->
   <section id="tab-lageplan" style="display:none;">
     <div class="hint" id="lageplan-hint">
-      <b>So funktioniert's:</b> „Position setzen“ → Baum wählen → auf die Karte tippen<span class="nur-finger"> oder „Per GPS setzen“</span>. Stecknadeln lassen sich ziehen. Hohle Kreise sind aus dem Foto mit Reihen umgerechnet – zurechtziehen, dann gilt die Lage als genau. Wege und Flächen änderst du mit „Karte bearbeiten“.
+      <b>So funktioniert's:</b> „Position setzen“ → Baum wählen → auf die Karte tippen<span class="nur-finger"> oder „Per GPS setzen“</span>. Stecknadeln lassen sich ziehen. Hohle Kreise sind aus dem Foto mit Reihen umgerechnet – zurechtziehen, dann gilt die Lage als genau. <span class="nur-admin">Wege und Flächen änderst du mit „Karte bearbeiten“.</span>
     </div>
     <div class="lp-leiste">
       <div class="lp-filter" id="lp-filter">
@@ -1350,140 +1367,57 @@ Keine Internetverbindung — Offline-Modus
 
   <section id="tab-hilfe" style="display:none;">
 <div style="max-width:760px;margin:0 auto;">
-<h2 style="font-family:Georgia,serif;color:var(--ackerde);margin:0 0 1.5rem;">Anleitung für neue Nutzer</h2>
+<!-- Hilfe je Rolle (v151): Wer angemeldet ist, sieht seinen Teil zuerst. -->
 
-<div class="hilfe-card" style="border-left:3px solid var(--gold);background:rgba(217,180,88,.04);">
-<h3>Erste Schritte in 5 Minuten</h3>
-<p>Schalke die Obstdatenbank in 5 Schritten auf:</p>
+<div class="hilfe-card nur-admin">
+<h3>Für Volkmar</h3>
 <dl>
-<dt>1. App installieren</dt>
-<dd>URL im Browser oeffnen. <strong>iOS:</strong> Safari → Teilen → "Zum Home-Bildschirm". <strong>Android:</strong> Chrome → Menu → "Zum Home-Bildschirm hinzufuegen". Danach oeffnet sich die App wie eine native App.</dd>
-
-<dt>2. Sorten entdecken</dt>
-<dd>Wechsle zum Tab <strong>Sortenberater</strong>. Waehle deine Exposition und Hoehe — die App zeigt dir passende Sorten an. Tippe auf eine Sorte fuer Details.</dd>
-
-<dt>3. Baumkataster anlegen</dt>
-<dd>Tippe auf <strong>"Baum anlegen"</strong> und traege deine Baeume ein. Waehle Sorte, Pflanzjahr und ggf. Unterlage (Info-Button erklaert die Unterschiede).</dd>
-
-<dt>4. Lageplan erstellen</dt>
-<dd>Wechsle zum Tab <strong>Lageplan</strong>. Waehle "Luftbild" oder "Satellit" und tippe auf die Karte, um Baeume zu platzieren. Du kannst sie auch per Drag & Drop verschieben.</dd>
-
-<dt>5. Ernten dokumentieren</dt>
-<dd>Oeffne einen Baum im Kataster, trage Ernte-Datum und Menge ein. Ab 1 Eintrag wird ein Pflueckzeit-Mittelwert berechnet.</dd>
+<dt>Neuer Baum</dt>
+<dd>Kataster → „Neuer Baum“. Bei einer bekannten Sorte füllen sich die Felder selbst. <b>Mehrsortenbaum:</b> als ID die Nummer der ersten Veredelung, die übrigen im Block „Weitere Sorten am selben Baum“ – jede mit der Nummer ihres Etiketts.</dd>
+<dt>Baum bearbeiten</dt>
+<dd>Baum öffnen → Symbol rechts oben. Angaben zur Sorte (Geschmack, Reife, Lagerung) gelten für alle Bäume dieser Sorte – die änderst du in der Sortenkarte.</dd>
+<dt>Aus der Prüfung übernehmen</dt>
+<dd>Prüfung → „Übernehmen“: bestätigte Bäume und neu erfasste Funde kommen nach einer Vorschau ins Kataster.</dd>
+<dt>Aufräumen</dt>
+<dd>Oben im Kataster: „Ohne Standort“, „Freie Plätze“ und „Standorte prüfen“ (Schreibweisen vereinheitlichen, „Alle umbenennen“).</dd>
+<dt>Karte bearbeiten</dt>
+<dd>Lageplan → „Karte bearbeiten“: Wege und Flächen zeichnen, Ecken ziehen, löschen.</dd>
+<dt>Daten &amp; Sicherung</dt>
+<dd>Personen-Symbol rechts oben: Helfer-Passwort, QR-Etiketten, Phänologie (Holunderblüte für die Erntevorhersage), Bestellungen, Export und Einstellungen.</dd>
 </dl>
-
-<p style="margin-top:12px;font-size:.82rem;color:var(--muted);"><em>Tipp: Alle Aenderungen werden automatisch gespeichert. Bei Login werden Daten in der Cloud gesichert.</em></p>
 </div>
 
-<div class="hilfe-card">
-<h3>1. Sortenberater öffnen</h3>
-<p>145 Arche Noah Sorten sind bereits verfügbar. Lass dich beraten, welche Sorten für deinen Standort passen.</p>
-<ul>
-<li><strong>Standort-Berater:</strong> Wähle Höhenlage, Exposition und Spätfrostrisiko</li>
-<li><strong>Sortenübersicht:</strong> Durchsuche alle Sorten nach Quelle und Verwendung</li>
-</ul>
-</div>
-
-<div class="hilfe-card">
-<h3>2. Baumkataster anlegen</h3>
-<p>Trage deine Bäume ein oder importiere eine Excel-Datei.</p>
-<ul>
-<li>Eigene IDs können beim Import und Anlegen verwendetet werden</li>
-<li>Bäume können später im Lageplan positioniert werden</li>
-</ul>
-</div>
-
-<div class="hilfe-card">
-<h3>3. Lageplan erstellen</h3>
-<p>Markiere deine Bäume auf dem Luftbild oder nutze die Satellitenkarte.</p>
-<ul>
-<li>Wechsel zwischen Luftbild und Satellit</li>
-<li>Bäume per Klick setzen (auf beiden Karten)</li>
-<li>GPS-Kalibrierung für Genauigkeit (optional)</li>
-</ul>
-</div>
-
-<div class="hilfe-card">
-<h3>4. Sorten importieren</h3>
-<p>Excel oder CSV Datei hochladen und Spalten automatisch zuordnen.</p>
-<ul>
-<li>Unterstützte Formate: .xlsx, .xls, .csv, .tsv</li>
-<li>Drag & Drop oder Klick zum Hochladen</li>
-<li>Spalten werden automatisch erkannt</li>
-<li>Eigene IDs werden beibehalten</li>
-<li>Als Vorlage speichern für spätere Imports</li>
-<li>Re-Import: Gleiche Datei ergänzt vorhandene Daten</li>
-</ul>
-</div>
-
-<div class="hilfe-card">
-<h3>5. Import verwalten</h3>
-<p>Alle Imports werden protokolliert und können rückgängig gemacht werden.</p>
-<ul>
-<li><strong>Import-Details:</strong> Klick auf Import-Eintrag zeigt Details</li>
-<li><strong>Undo:</strong> Vor jedem Import wird ein Snapshot erstellt (max. 5)</li>
-<li><strong>Löschen:</strong> Importierte Bäume können entfernt werden</li>
-</ul>
-</div>
-
-<div class="hilfe-card">
-<h3>Arche Noah Sorten</h3>
-<p>145 Sorten von <a href="https://www.arche-noah.at/sortenerhaltung/obst-obstsammlung/sortenbeschreibungen/" target="_blank" style="color:var(--waldrand);">Arche Noah, Schiltern</a></p>
-<ul>
-<li>Sortenbeschreibungen und Erntemonate</li>
-<li>PDF-Sortenblätter zum Herunterladen</li>
-<li>Kostenlos nutzbar für Sortenerhaltung</li>
-</ul>
-</div>
-
-<div class="hilfe-card">
-<h3>Pflückzeit & Erntevorhersage</h3>
-<p>Jede Sorte hat einen <strong>Original-Pflückzeitpunkt</strong> (z.B. 10,5 = Mitte Oktober). Aus deinen Ernte-Einträgen der letzten 3 Jahre berechnet die App einen <strong>Mittelwert</strong> (z.B. 9,8 = Anfang Oktober).</p>
+<div class="hilfe-card nur-angemeldet">
+<h3>Für Helfer</h3>
 <dl>
-<dt>Original-Pflückzeit</dt>
-<dd>Der historische Referenzwert aus der Sortenbeschreibung. Bleibt unverändert.</dd>
-
-<dt>Mittelwert (→ 9,8)</dt>
-<dd>Berechnet aus deinen tatsächlichen Ernte-Dokumentationen. Zeigt, wann die Sorte bei dir am Hof tatsächlich reif wird.</dd>
-
-<dt>Erntevorhersage</dt>
-<dd>Wenn du das Phänologie-Ereignis "Schwarzer Holunder – Blühbeginn" einträgst, wird eine <strong>Vorhersage für das aktuelle Jahr</strong> berechnet. Der Holunder-Blühbeginn verschiebt sich durch den Klimawandel – und damit auch deine Ernte.</dd>
+<dt>Anmelden</dt>
+<dd>Personen-Symbol rechts oben → „Anmelden“, mit dem Helfer-Passwort von Volkmar. Beim ersten Mal wählst du deinen Namen – er steht bei allem, was du in der Prüfung einträgst.</dd>
+<dt>Bäume prüfen</dt>
+<dd>Reiter „Prüfung“: Nummer vom Etikett eintippen oder scannen (am iPhone ins Feld tippen → „Text scannen“). Dann den Zustand antippen: Stimmt, Nicht gefunden, Tot, Abweichend, Ohne Etikett oder Weg. Bei ausgepflanzten Bäumen am Baum stehen und „GPS-Position aufnehmen“.</dd>
+<dt>Baum nicht in der Liste</dt>
+<dd>„Neu erfassen“: Obstart, Sorte, Standort. Bei einem Mehrsortenbaum „Mehrsortenbaum: weitere Sorten“ aufklappen. Volkmar übernimmt ihn danach ins Kataster.</dd>
+<dt>Ernte und Beobachtung</dt>
+<dd>Baum öffnen → „Ernte“ → „Ernte eintragen“ (Menge in kg). Einen Eintrag antippen, um ihn zu ändern oder zu löschen.</dd>
+<dt>Lage setzen</dt>
+<dd>Lageplan → „Position setzen“ → Baum wählen → auf die Karte tippen oder „Per GPS setzen“. Stecknadeln lassen sich ziehen.</dd>
+<dt>Abmelden</dt>
+<dd>Personen-Symbol rechts oben → „Abmelden“.</dd>
 </dl>
-
-<p><strong>So funktioniert's:</strong></p>
-<ol style="padding-left:1.25rem;margin:0.5rem 0;">
-<li>Trage Ernten mit Datum ein (Baum öffnen → Ernte-Dokumentation)</li>
-<li>Ab 1 Ernte wird der Mittelwert berechnet</li>
-<li>Optional: Trage den Holunder-Blühbeginn ein (Baum öffnen → Phänologie)</li>
-<li>Die Vorhersage zeigt: Original → Mittelwert → Vorhersage</li>
-</ol>
-
-<p style="font-size:.82rem;color:var(--text-mid,#6B7280);">Quelle Phänologie: <a href="https://www.naturschutzmonitoring.at/de/phaenoflex/" target="_blank" style="color:var(--waldrand);">Naturschutzmonitoring.at – Phänoflex</a> (ÖPUL-Programm)</p>
 </div>
 
 <div class="hilfe-card">
-<h3>FAQ</h3>
+<h3>So funktioniert die Obstdatenbank</h3>
 <dl>
-<dt>Wie installiere ich die App?</dt>
-<dd>URL aufrufen → "Zum Home-Bildschirm" (iOS: Safari Teilen → Android: Chrome Installieren)</dd>
-
-<dt>Funktioniert die App offline?</dt>
-<dd>Ja, nach dem ersten Laden.</dd>
-
-<dt>Wie sichere ich meine Daten?</dt>
-<dd>"Daten & Sicherung" → "Exportieren"</dd>
-
-<dt>Kann ich meine Daten auf ein anderes Gerät übertragen?</dt>
-<dd>Ja, als JSON exportieren und importieren.</dd>
-
-<dt>Wie ändere ich meine eigene ID?</dt>
-<dd>Baum bearbeiten → ID-Feld ändern.</dd>
-
-<dt>Was passiert beim Re-Import?</dt>
-<dd>Bei erneutem Import der gleichen Datei werden nur leere Felder ausgefüllt. Vorhandene Daten bleiben erhalten.</dd>
-
-<dt>Kann ich einen Import rückgängig machen?</dt>
-<dd>Ja, im Import-Management kannst du "Undo" klicken. Es werden max. 5 Snapshots gespeichert.</dd>
+<dt>Kataster</dt>
+<dd>Alle Obstbäume des Hendlberghofs, nach Obstart geordnet. Tippe einen Baum an: Beschreibung, Pflück- und Genusszeit und wo er steht.</dd>
+<dt>Suchen</dt>
+<dd>Nummer vom Etikett, Sorte oder Standort ins Suchfeld tippen. Der QR-Code auf dem Etikett öffnet den Baum direkt.</dd>
+<dt>Lageplan</dt>
+<dd>Alle Bäume auf dem Luftbild. Oben Fläche und Obstart wählen; der Knopf rechts oben in der Karte blendet Ebenen wie Höhenlinien und Flächennamen ein und aus.</dd>
+<dt>Berater</dt>
+<dd>Sechs kurze Fragen – am Ende steht der passende Baum für deinen Garten, mit Genusskalender und Richtpreis. „Merken“ legt Bäume auf deine Merkliste (sie bleibt auf diesem Gerät), „Beratung anfragen“ schreibt eine Mail an den Hof.</dd>
+<dt>Als App aufs Handy</dt>
+<dd>iPhone: in Safari „Teilen“ → „Zum Home-Bildschirm“. Android: in Chrome Menü → „Zum Startbildschirm hinzufügen“.</dd>
 </dl>
 </div>
 
@@ -1492,7 +1426,7 @@ Keine Internetverbindung — Offline-Modus
 
 </main>
 
-<footer>Hendlberghof · Obstdatenbank · Grunddaten aus Numbers-Export (Apfel/Birne) · lokal, offline, ohne Cloud-Anbindung</footer>
+<footer>Hendlberghof · Obstbäume, Sorten und Beratung · <a href="mailto:mail@hendlberghof.at">mail@hendlberghof.at</a></footer>
 
 <!-- MODAL -->
 <div class="overlay" id="overlay">
@@ -1576,10 +1510,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=150"></script>
-<script src="js/kataster.js?v=150"></script>
-<script src="js/lageplan.js?v=150"></script>
-<script src="js/start.js?v=150"></script>
+<script src="js/kern.js?v=151"></script>
+<script src="js/kataster.js?v=151"></script>
+<script src="js/lageplan.js?v=151"></script>
+<script src="js/start.js?v=151"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1591,11 +1525,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=150"></script>
-<script src="js/shop.js?v=150"></script>
-<script src="js/konfigurator.js?v=150"></script>
-<script src="js/pruefung.js?v=150"></script>
-<script src="js/baumfinder.js?v=150"></script>
-<script src="js/hofsync.js?v=150"></script>
+<script src="js/berater.js?v=151"></script>
+<script src="js/shop.js?v=151"></script>
+<script src="js/konfigurator.js?v=151"></script>
+<script src="js/pruefung.js?v=151"></script>
+<script src="js/baumfinder.js?v=151"></script>
+<script src="js/hofsync.js?v=151"></script>
 </body>
 </html>

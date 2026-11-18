@@ -49,12 +49,14 @@ function applyEditModeUI(){
   /* Anmelden ist ein Symbol (v127); angemeldet zeigt ein goldener Punkt das an –
      der grüne Balken darüber ist weggefallen. */
   document.querySelectorAll('.btn-login-toggle').forEach(b=>{
-    const text = on ? (admin ? 'Angemeldet als Admin – abmelden' : 'Angemeldet – abmelden') : 'Anmelden';
+    const text = on ? `Angemeldet als ${admin ? 'Admin' : 'Helfer'} – Hilfe und Abmelden` : 'Hilfe und Anmelden';
     b.title = text; b.setAttribute('aria-label', text);
     b.classList.toggle('angemeldet', on);
   });
+  /* Texte je Rolle (Klassen nur-admin, nur-helfer, nur-angemeldet, nur-gast) */
+  document.body.dataset.rolle = admin ? 'admin' : on ? 'helfer' : 'gast';
+  kontoMenueZu();
   document.getElementById('btn-add-baum').style.display = admin ? '' : 'none';
-  document.getElementById('tab-btn-daten').style.display = admin ? '' : 'none';
   document.getElementById('tab-btn-pruefung').style.display = on ? '' : 'none';
   if(typeof renderPruefung === 'function') renderPruefung();   /* leert den Reiter beim Abmelden */
   /* Arche-Noah-Sorten und der Quellen-Filter nur für den Admin (v132). */
@@ -116,6 +118,44 @@ function applyEditModeUI(){
    Admin = Hofbuch-Passwort, Helfer = Helfer-Passwort (setzt der Admin unter Daten & Sicherung). */
 function isAdmin(){ return !!window.__anmeldung && window.__anmeldung.rolle === 'admin'; }
 function isMitarbeiter(){ return isEditMode() && !isAdmin(); }
+
+/* ---------- Kontomenü (v151) ----------
+   Ein Symbol statt „?“, „Daten“ und Anmelden einzeln: Am Handy passte die
+   Leiste nicht in die Breite, Abmelden und Daten lagen außerhalb. Abmelden
+   geschieht nicht mehr mit einem einzigen Tipp aus Versehen. */
+function kontoMenue(ev){
+  if(ev) ev.stopPropagation();
+  const m = document.getElementById('konto-menue');
+  if(!m) return;
+  if(!m.hidden){ kontoMenueZu(); return; }
+  const on = isEditMode();
+  const admin = isAdmin();
+  const wer = typeof hofWer === 'function' ? hofWer() : '';
+  m.innerHTML = `
+    ${on ? `<div class="konto-kopf"><b>${escHtml(wer)}</b>angemeldet als ${admin ? 'Admin' : 'Helfer'}</div>` : ''}
+    ${admin ? `<button type="button" onclick="kontoMenueZu();activateTab('daten')">Daten &amp; Sicherung</button>` : ''}
+    ${on && !admin ? `<button type="button" onclick="kontoMenueZu();hofHelferNameFragen()">Namen ändern</button>` : ''}
+    <button type="button" onclick="kontoMenueZu();activateTab('hilfe')">Hilfe</button>
+    ${on ? `<button type="button" class="konto-ab" onclick="kontoMenueZu();handleLoginToggle()">Abmelden</button>`
+         : `<button type="button" onclick="kontoMenueZu();showLoginDialog()">Anmelden</button>`}`;
+  /* Unter dem Symbol, das gerade sichtbar ist (die Leiste kann am Handy scrollen). */
+  const knopf = (ev && ev.currentTarget) || document.querySelector('.btn-login-toggle');
+  const r = knopf.getBoundingClientRect();
+  m.style.top = `${Math.round(r.bottom + 4)}px`;
+  m.style.right = `${Math.max(8, Math.round(window.innerWidth - r.right))}px`;
+  m.hidden = false;
+  document.querySelectorAll('.btn-login-toggle').forEach(b => b.setAttribute('aria-expanded', 'true'));
+}
+function kontoMenueZu(){
+  const m = document.getElementById('konto-menue');
+  if(m) m.hidden = true;
+  document.querySelectorAll('.btn-login-toggle').forEach(b => b.setAttribute('aria-expanded', 'false'));
+}
+document.addEventListener('click', ev => {
+  const m = document.getElementById('konto-menue');
+  if(m && !m.hidden && !m.contains(ev.target)) kontoMenueZu();
+});
+window.addEventListener('scroll', () => kontoMenueZu(), {passive:true});
 
 function handleLoginToggle(){
   if(isEditMode()){
@@ -773,11 +813,11 @@ function showWelcomeBannerIfNeeded(){
   const banner=document.createElement('div');
   banner.className='welcome-banner';
   banner.innerHTML=`
-    <h2>Willkommen bei der Obstdatenbank!</h2>
-    <p>Diese App hilft dir, deine Obstbäume zu verwalten.</p>
+    <h2>Willkommen am Hendlberghof</h2>
+    <p>Hier findest du alle Obstbäume des Hofes mit Sorte, Beschreibung und Standort – und den passenden Baum für deinen eigenen Garten.</p>
     <div class="welcome-actions">
-      <button class="btn" onclick="activateTab('sortenberater')">Sortenberater öffnen</button>
-      <button class="btn secondary" onclick="activateTab('hilfe')">Hilfe anzeigen</button>
+      <button class="btn" onclick="activateTab('sortenberater')">Baum für meinen Garten finden</button>
+      <button class="btn secondary" onclick="activateTab('hilfe')">So funktioniert's</button>
     </div>
   `;
   

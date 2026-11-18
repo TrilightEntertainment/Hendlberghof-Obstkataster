@@ -646,6 +646,8 @@ function activateTab(tabName){
   if(tabName==='daten' && !isAdmin()) return;
   if(tabName==='pruefung' && !isEditMode()) return;
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tabName));
+  /* Hilfe und Daten liegen im Kontomenü (v151): dann ist das Personen-Symbol markiert. */
+  document.querySelectorAll('.btn-login-toggle').forEach(b=>b.classList.toggle('active', tabName==='hilfe' || tabName==='daten'));
   document.querySelectorAll('main > section').forEach(s=>s.style.display='none');
   document.getElementById('tab-'+tabName).style.display='block';
   if(tabName==='lageplan'){

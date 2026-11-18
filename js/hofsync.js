@@ -367,8 +367,10 @@ function hofHelferNameFragen(){
   const namen = hofHelferNamen();
   document.getElementById('modal-content').innerHTML = `
     <h2>Wer bist du?</h2>
+    <p class="name-erklaerung">Dein Name steht bei allem, was du einträgst – so weiß Volkmar, wen er fragen kann. Er bleibt auf diesem Gerät gespeichert.</p>
     <form class="login-form" onsubmit="event.preventDefault();hofHelferNameSetzen()">
-      <label for="hof-name">Name</label>
+      ${namen.length ? `<div class="name-wahl">${namen.map(n => `<button type="button" onclick="document.getElementById('hof-name').value=this.textContent;hofHelferNameSetzen()">${escHtml(n)}</button>`).join('')}</div>` : ''}
+      <label for="hof-name">${namen.length ? 'Oder neuer Name' : 'Name'}</label>
       <input type="text" id="hof-name" list="hof-namen" value="${escAttr(hofHelferName())}" autocomplete="off" required>
       <datalist id="hof-namen">${namen.map(n => `<option value="${escAttr(n)}">`).join('')}</datalist>
       <button type="submit" class="login-senden">Weiter</button>

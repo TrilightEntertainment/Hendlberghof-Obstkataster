@@ -590,7 +590,7 @@ function renderPruefKarte(e){
     const z = pruefFotoNummer(e);
     return `
     <div class="pr-karte" data-karte="${escAttr(e.pnr)}">
-      <div class="pr-karte-kopf"><span class="pr-nr">${escHtml(z.nr)}</span><span class="pr-sorte"><i>Steht nicht im Numbers-Buch</i></span></div>
+      <div class="pr-karte-kopf"><span class="pr-nr">${escHtml(z.nr)}</span><span class="pr-sorte"><i>Nicht in der Liste – nur auf dem Foto</i></span></div>
       <div class="pr-hinweis">Nur auf dem Foto: ${escHtml(z.gruppe.titel)}. Steht er dort, neu erfassen.</div>
       <div class="pr-detail-fuss">
         <button type="button" class="btn" data-pr="fund-neu" data-etikett="${escAttr(z.nr)}" data-gebiet="${escAttr(z.gruppe.standort)}">Neu erfassen</button>

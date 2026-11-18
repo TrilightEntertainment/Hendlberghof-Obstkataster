@@ -1791,7 +1791,7 @@ function karteSorteInhalt(t, merged, sorteInfo){
       ['Herkunft', merged.herkunft_jahr||merged.herkunft],
       ['Eigenschaften', [merged.eigenschaften, merged.standort_anspruch].filter(Boolean).join(' ')]
     ])}
-    ${ausSorte ? `<div class="quelle-hinweis"><b>Quelle(n):</b> ${sorteInfo.quelle}<br>Sortenangaben aus Web-Recherche, nicht aus deiner Numbers-Tabelle – bitte am Baum verifizieren.</div>` : ''}`;
+    ${ausSorte ? `<div class="quelle-hinweis"><b>Quelle(n):</b> ${sorteInfo.quelle}${isAdmin() ? '<br>Sortenangaben aus Web-Recherche, nicht aus deiner eigenen Tabelle – bitte am Baum prüfen.' : ''}</div>` : ''}`;
 }
 function karteGilden(merged){
   if(!merged.frucht) return '';
@@ -2456,7 +2456,7 @@ function openSortenModal(sorteName){
         <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
       </svg>
     </button>
-    ${s.recherchiert? `<div class="badge-recherche">Web-recherchiert – bitte prüfen</div>
+    ${!isAdmin() ? '' : s.recherchiert? `<div class="badge-recherche">Web-recherchiert – bitte prüfen</div>
       <button class="btn-verify" onclick="toggleVerifiziert('${escAttr(s.sorte)}')">✓ Als verifiziert markieren</button>`
       : (state.verifiziert[s.sorte]? `<div class="badge-verifiziert">✓ Verifiziert am ${state.verifiziert[s.sorte]}</div>
       <button class="btn-verify done" onclick="toggleVerifiziert('${escAttr(s.sorte)}')">Verifizierung zurücknehmen</button>` : '')}
@@ -2494,7 +2494,7 @@ function openSortenModal(sorteName){
     ${s.eigenschaften||s.standort_anspruch? `<div class="section-title">Eigenschaften / Standortansprüche</div><div class="field">${escHtml((s.eigenschaften||'')+(s.eigenschaften&&s.standort_anspruch?' ':'')+(s.standort_anspruch||''))}</div>`:''}
     ${s.frucht ? `<div class="section-title" style="cursor:pointer;color:var(--gruen);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;" onclick="showGuildPopup('${escAttr(s.sorte||s.name||'')}')">Begleitpflanzungen & Gilden</div><div class="field">${renderGuildSection(s.frucht)}</div>`:''}
     ${!s.geschmack && !s.eignung && !s.eigenschaften && !s.frucht_beschreibung ?'<p class="empty">Für diese Sorte liegt noch keine ausführliche Beschreibung vor.</p>':''}
-    ${s.recherchiert? `<div class="quelle-hinweis"><b>Quelle(n):</b> ${s.quelle}<br>Diese Angaben stammen aus einer Web-Recherche (nicht aus deiner Numbers-Tabelle) und sollten anhand der Bäume vor Ort verifiziert werden.</div>`:''}
+    ${s.recherchiert? `<div class="quelle-hinweis"><b>Quelle(n):</b> ${s.quelle}${isAdmin() ? '<br>Diese Angaben stammen aus einer Web-Recherche (nicht aus deiner eigenen Tabelle) und sollten anhand der Bäume vor Ort geprüft werden.' : ''}</div>`:''}
   `;
   /* Kaufblock — dieselbe Funktion wie auf den Karten (S1). Im Modal ohne
      `kompakt`, hier ist Platz. */
