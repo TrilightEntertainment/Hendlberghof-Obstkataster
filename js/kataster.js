@@ -307,12 +307,18 @@ function baumformVon(t){
     ? UNTERLAGEN_KATALOG.find(x => x.id === n || String(x.name).toLowerCase().replace(/[^a-z0-9äöüß]/g, '') === n) : null;
   return BAUMFORM_NACH_WUCHS[u ? u.wuchs : UNTERLAGE_WUCHS_ZUSATZ[n]] || '';
 }
+/* Baumform und Unterlage für alle (v155, Volkmar): „Halbstamm auf MM106“ –
+   Laien lesen die Form, Fachleute die Unterlage. */
+function baumformUnterlageText(t){
+  const form = baumformVon(t), u = t && t.unterlage ? String(t.unterlage) : '';
+  return form && u ? `${form} auf ${u}` : (form || u);
+}
 
 /* Baumkarte im Stil der Prüfung (v143): goldene Nummer, Sorte in Serifen, Angaben darunter.
    Der Farbstreifen der Obstart nur in der Suche: Sonst ist die Liste schon nach Art sortiert. */
 function katBaumZeile(t, mitSorte, setzen){
   const pflueck = t.pflueckzeitpunkt || t.pflueck_reifezeit;
-  const angaben = [mitSorte ? t.frucht : '', isEditMode() ? t.unterlage : baumformVon(t), t.ausgepflanzt ? `gepflanzt ${t.ausgepflanzt}` : '', t.standort_zeile,
+  const angaben = [mitSorte ? t.frucht : '', baumformUnterlageText(t), t.ausgepflanzt ? `gepflanzt ${t.ausgepflanzt}` : '', t.standort_zeile,
     pflueck ? `Pflücken ${kartePflueckText(pflueck)}` : ''].filter(Boolean).map(escHtml).join(' · ');
   const suche = !!(document.getElementById('baum-search') || {}).value;
   const farbe = suche && KARTEN_FARBEN[(t.frucht || '').toLowerCase()];
@@ -1938,6 +1944,10 @@ function openBaumModal(id, nr){
         ` data-ms-nr="${escAttr(String(s.nr || ''))}"${s.zustand === 'ausgefallen' ? ' data-ms-aus="1"' : ''}`);
     }).join('')}</div>`;
 
+  /* Baumform und Unterlage in der Unterzeile, für Besucher wie für Angemeldete gleich (v155). */
+  const baumform = baumformVon(t);
+  const unterlage = `${baumform ? ` · ${escHtml(baumform)}` : ''}${t.unterlage ? ` · Unterlage <button class="ka-link inline" onclick="showUnterlageInfo('${escAttr(t.sorte||'')}')">${escHtml(t.unterlage)}</button>` : ''}`;
+
   let html;
   if(angemeldet){
     /* Ernte: Kopfzeile zeigt das Wichtigste, ohne aufzuklappen. */
@@ -1949,7 +1959,6 @@ function openBaumModal(id, nr){
       ['Aus den Ernten', mittel ? `${pfluckWertToText(mittel.wert)} (${mittel.anzahl} Ernten, ${mittel.jahre.join(', ')})` : ''],
       [`Vorhersage ${jahr}`, prediction ? `${pfluckWertToText(prediction.wert)} (${prediction.abweichungTage>0?'+':''}${prediction.abweichungTage} Tage, Holunderblüte)` : '']
     ]);
-    const unterlage = t.unterlage ? ` · Unterlage <button class="ka-link inline" onclick="showUnterlageInfo('${escAttr(t.sorte||'')}')">${escHtml(t.unterlage)}</button>${baumformVon(t) ? ` · ${escHtml(baumformVon(t))}` : ''}` : (t.baumform ? ` · ${escHtml(t.baumform)}` : '');
     html = `${kopfzeile}
       <h2>${ms ? 'Mehrsortenbaum' : escHtml(t.sorte||'Unbekannte Sorte')} <span class="idbadge">${t.id_placeholder ? 'ID noch offen' : `ID ${escHtml(t.id)}`}</span></h2>
       <div class="karte-unterzeile">${escHtml(ms ? baumObstarten(t).join(', ') : (t.frucht||''))}${t.ausgepflanzt ? ` · gepflanzt ${escHtml(String(t.ausgepflanzt))}` : ''}${!ms && t.veredelt ? ` · veredelt ${escHtml(String(t.veredelt))}` : ''}${unterlage}</div>
@@ -1988,12 +1997,12 @@ function openBaumModal(id, nr){
     ].filter(Boolean).map(c => `<span class="chip">${escHtml(karteKurzHinweis(c))}</span>`).join('');
     html = ms ? `${kopfzeile}
       <h2>Mehrsortenbaum</h2>
-      <div class="karte-unterzeile">${escHtml(Array.from(new Set(msListe.map(s => s.frucht).filter(Boolean))).join(', '))} · ${msListe.length} Sorten auf einem Baum</div>
+      <div class="karte-unterzeile">${escHtml(Array.from(new Set(msListe.map(s => s.frucht).filter(Boolean))).join(', '))} · ${msListe.length} Sorten auf einem Baum${unterlage}</div>
       ${msAbschnitte}
       ${karteAbschnitt('lage', 'Wo steht er?', '', lageZeile)}
       ${karteGilden(merged)}` : `${kopfzeile}
       <h2>${escHtml(t.sorte||'Unbekannte Sorte')}</h2>
-      <div class="karte-unterzeile">${escHtml(t.frucht||'')}${baumformVon(t) ? ` · ${escHtml(baumformVon(t))}` : ''}${merged.herkunft_jahr ? ` · ${escHtml(String(merged.herkunft_jahr))}` : ''}</div>
+      <div class="karte-unterzeile">${escHtml(t.frucht||'')}${unterlage}${merged.herkunft_jahr ? ` · ${escHtml(String(merged.herkunft_jahr))}` : ''}</div>
       ${merged.geschmack ? `<p class="karte-kurz">${escHtml(karteSatz(merged.geschmack))}</p>` : ''}
       ${chips ? `<div class="karte-chips">${chips}</div>` : ''}
       ${karteAbschnitt('sorte', 'Sortenbeschreibung', '', karteSorteInhalt(t, merged, sorteInfo))}

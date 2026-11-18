@@ -1,20 +1,20 @@
-const CACHE_NAME = 'hendlberghof-v154';
+const CACHE_NAME = 'hendlberghof-v155';
 const CORE_ASSETS = [
   './',
   './index.html',
   /* Seit der Dateitrennung (F6) liegt der Code in eigenen Dateien. Fehlen sie
      im Vorrat, startet die App offline nicht — index.html allein genuegt nicht.
      Reihenfolge hier ohne Belang; bindend ist sie nur in index.html. */
-  './js/kern.js?v=154',
-  './js/kataster.js?v=154',
-  './js/lageplan.js?v=154',
-  './js/start.js?v=154',
-  './js/berater.js?v=154',
-  './js/shop.js?v=154',
-  './js/konfigurator.js?v=154',
-  './js/pruefung.js?v=154',
-  './js/baumfinder.js?v=154',
-  './js/hofsync.js?v=154',
+  './js/kern.js?v=155',
+  './js/kataster.js?v=155',
+  './js/lageplan.js?v=155',
+  './js/start.js?v=155',
+  './js/berater.js?v=155',
+  './js/shop.js?v=155',
+  './js/konfigurator.js?v=155',
+  './js/pruefung.js?v=155',
+  './js/baumfinder.js?v=155',
+  './js/hofsync.js?v=155',
   './assets/images/lageplan.jpg',
   './data/baum_data.json',
   './data/sorten_data.json',
