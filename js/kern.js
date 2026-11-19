@@ -209,7 +209,7 @@ function loadState(){
       return parsed;
     }
   }catch(e){ console.error('State corrupted, resetting:', e); setTimeout(()=>showToast('Gespeicherte Daten beschädigt — Zurückgesetzt.','error',5000),500); }
-  return { positions: Object.assign({}, SEED_POSITIONS), sukzession:{}, ernten:{}, verifiziert:{}, customTrees:[], baumEdits:{}, sortenEdits:{}, importLog:[], importSnapshots:[], phaenologie:{}, sortenSichtbar:{}, preislisten:{}, bestellungen:[], satPositions:{}, deletedSatPositions:{}, obstarten:{}, merklisten:{}, produktion:{}, betrieb:{}, karte:{}, hinweise:{}, protokoll:{}, anfragen:{}, aufgaben:{}, erinnerung:{} };
+  return { positions: Object.assign({}, SEED_POSITIONS), sukzession:{}, ernten:{}, verifiziert:{}, customTrees:[], baumEdits:{}, sortenEdits:{}, importLog:[], importSnapshots:[], phaenologie:{}, sortenSichtbar:{}, preislisten:{}, bestellungen:[], satPositions:{}, deletedSatPositions:{}, obstarten:{}, merklisten:{}, produktion:{}, betrieb:{}, karte:{}, hinweise:{}, protokoll:{}, anfragen:{}, aufgaben:{}, erinnerung:{}, waldgarten:{} };
 }
 let _saveTimer = null;
 function saveState(){
@@ -249,6 +249,7 @@ function initState(){
   if(!state.protokoll) state.protokoll = {};   /* wer hat was eingetragen (v152), privat */
   if(!state.anfragen) state.anfragen = {};     /* Kundenanfragen (v153), privat, nur Admin */
   if(!state.aufgaben) state.aufgaben = {};     /* Aufgaben an Helfer (v156), privat */
+  if(!state.waldgarten) state.waldgarten = {}; /* Topfplan Waldgarten (v159), öffentlich */
   if(!state.erinnerung) state.erinnerung = {}; /* Erntekalender für die Wochenmail (v156), privat, nur Admin */
   invalidateTreeCache();
 }
@@ -407,6 +408,7 @@ function zustandNachFernaenderung(){
   renderBaumTable();
   renderResults();
   renderUnplacedSelect();
+  if(typeof wgZeichnen === 'function') wgZeichnen();
   if(document.getElementById('tab-lageplan').style.display!=='none') renderPins();
   if(satMap){
     renderSatMarkers();

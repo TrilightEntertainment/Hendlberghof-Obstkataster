@@ -453,6 +453,29 @@
   .kat-frueher-sorte{font-family:Georgia,serif;font-size:1rem;color:var(--ackerde);}
   .kat-frueher-text{font-size:.84rem;color:var(--muted);}
   .kp.ungefaehr{border-style:dashed;}
+  /* Waldgarten: ein Zeichen auf der Karte, Topfplan darunter (v159) */
+  .kp-wg{display:flex;flex-direction:column;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;box-sizing:border-box;background:rgba(40,54,42,.88);border:2px solid var(--stroh);color:#F1EDE2;font-family:'DM Sans',sans-serif;line-height:1;cursor:pointer;}
+  .kp-wg b{font-size:.95rem;font-weight:600;}
+  .kp-wg span{font-size:.48rem;margin-top:2px;}
+  .wg{--wg-topf:34px;border:1px solid var(--rand);border-radius:12px;background:#fff;padding:12px 14px;margin:12px 0;}
+  .wg[hidden]{display:none;}
+  .wg-kopf{display:flex;align-items:baseline;gap:8px;}
+  .wg-kopf h3{margin:0;font-family:Georgia,serif;font-size:1.15rem;font-weight:normal;color:var(--dark);}
+  .wg-zahl{font-size:.8rem;color:var(--muted);}
+  .wg-zu{margin-left:auto;background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;align-self:center;}
+  .wg-hinweis{font-size:.82rem;color:var(--muted);margin:4px 0 8px;line-height:1.45;}
+  .wg-gruppe,.wg-ohne{border-top:1px solid var(--rand);padding:8px 0 10px;}
+  .wg-gkopf{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+  .wg-gknoepfe{display:flex;gap:12px;text-transform:none;letter-spacing:0;font-size:.82rem;}
+  .wg-reihen{display:grid;gap:6px;overflow-x:auto;padding:3px;}
+  .wg-topf{width:var(--wg-topf);height:var(--wg-topf);border-radius:50%;box-sizing:border-box;border:2px solid var(--kp,var(--rand));background:#fff;color:var(--dark);font:600 .62rem 'DM Sans',sans-serif;letter-spacing:-.2px;padding:0;cursor:pointer;}
+  .wg-topf.leer{border:1px dashed var(--rand);}
+  .wg-topf.gewaehlt,.wg-chip.gewaehlt{background:var(--kp);color:#fff;outline:2px solid var(--stroh);outline-offset:1px;}
+  .wg-topf.markiert{outline:2px solid var(--stroh);outline-offset:2px;}
+  .wg-chip{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--kp);border-radius:16px;background:#fff;padding:3px 10px;margin:0 6px 6px 0;font-size:.8rem;cursor:pointer;}
+  .wg-knoepfe{margin-top:8px;}
+  .wg-neu{margin-top:4px;}
+  .karte-lage .kl-platz{color:var(--muted);font-size:.82rem;}
   .kp.selected{transform:scale(1.25);outline:2px solid #F1EDE2;}
   .kp.blink{animation:kp-blink 1.8s ease-in-out 1 forwards;outline:0 solid var(--stroh);}
   @keyframes kp-blink{
@@ -1023,6 +1046,7 @@
 #tab-pruefung .pr-zeit{font-size:.75rem;color:var(--muted);}
 #tab-pruefung .pr-link{background:none;border:none;padding:4px 0;font:inherit;font-size:.78rem;color:var(--muted);text-decoration:underline;cursor:pointer;margin-left:auto;}
 #tab-pruefung .pr-mehr{width:100%;margin-top:10px;}
+#tab-pruefung .pr-uebernahme-oben{display:block;width:100%;margin:10px 0 4px;}   /* v159: oben statt ganz unten (Volkmar) */
 #tab-pruefung .pr-fuss{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;padding-top:14px;border-top:1px solid var(--border);}
 #tab-pruefung .pr-quelle{width:100%;font-size:.72rem;color:var(--muted);}
 #tab-pruefung .pr-fund-raster{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 12px;}
@@ -1215,6 +1239,7 @@ Keine Internetverbindung — Offline-Modus
       <span id="lp-leg-frei" hidden><span class="kp frei"></span>Platz frei</span>
       <span>Ebenen: Knopf oben rechts in der Karte</span>
     </div>
+    <div class="wg" id="wg-plan" hidden></div>
   </section>
 
   <!-- DATEN & SICHERUNG -->
@@ -1444,6 +1469,8 @@ Keine Internetverbindung — Offline-Modus
 <dd>Prüfung → „Übernehmen“: bestätigte Bäume und neu erfasste Funde kommen nach einer Vorschau ins Kataster.</dd>
 <dt>Aufräumen</dt>
 <dd>Oben im Kataster: „Ohne Standort“, „Freie Plätze“ und „Standorte prüfen“ (Schreibweisen vereinheitlichen, „Alle umbenennen“).</dd>
+<dt>Waldgarten</dt>
+<dd>Die Töpfe stehen zu dicht für GPS. Auf der Karte steht deshalb ein Zeichen „Waldgarten“, darunter der Topfplan mit Gruppen aus Doppelreihen. „Plätze ordnen“: Topf antippen, dann den Zielplatz – frei heißt hinstellen, besetzt heißt tauschen. „+ Platz“ und „+ Gruppe“ erweitern den Plan. Helfer dürfen das auch.</dd>
 <dt>Karte bearbeiten</dt>
 <dd>Lageplan → „Karte bearbeiten“: Wege und Flächen zeichnen, Ecken ziehen, löschen.</dd>
 <dt>Daten &amp; Sicherung</dt>
@@ -1466,6 +1493,8 @@ Keine Internetverbindung — Offline-Modus
 <dd>„Neu erfassen“: Obstart, Sorte, Standort. Bei einem Mehrsortenbaum „Mehrsortenbaum: weitere Sorten“ aufklappen. Volkmar übernimmt ihn danach ins Kataster.</dd>
 <dt>Ernte und Beobachtung</dt>
 <dd>Baum öffnen → „Ernte“ → „Ernte eintragen“ (Menge in kg). Einen Eintrag antippen, um ihn zu ändern oder zu löschen.</dd>
+<dt>Waldgarten</dt>
+<dd>Lageplan → Zeichen „Waldgarten“ antippen → Topfplan unter der Karte. Steht ein Topf falsch: „Plätze ordnen“, Topf antippen, dann den richtigen Platz.</dd>
 <dt>Lage setzen</dt>
 <dd>Lageplan → „Position setzen“ → Baum wählen → auf die Karte tippen oder „Per GPS setzen“. Stecknadeln lassen sich ziehen.</dd>
 <dt>Abmelden</dt>
@@ -1578,10 +1607,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=158"></script>
-<script src="js/kataster.js?v=158"></script>
-<script src="js/lageplan.js?v=158"></script>
-<script src="js/start.js?v=158"></script>
+<script src="js/kern.js?v=159"></script>
+<script src="js/kataster.js?v=159"></script>
+<script src="js/lageplan.js?v=159"></script>
+<script src="js/start.js?v=159"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1593,11 +1622,11 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=158"></script>
-<script src="js/shop.js?v=158"></script>
-<script src="js/konfigurator.js?v=158"></script>
-<script src="js/pruefung.js?v=158"></script>
-<script src="js/baumfinder.js?v=158"></script>
-<script src="js/hofsync.js?v=158"></script>
+<script src="js/berater.js?v=159"></script>
+<script src="js/shop.js?v=159"></script>
+<script src="js/konfigurator.js?v=159"></script>
+<script src="js/pruefung.js?v=159"></script>
+<script src="js/baumfinder.js?v=159"></script>
+<script src="js/hofsync.js?v=159"></script>
 </body>
 </html>

@@ -770,6 +770,7 @@ function renderSatMarkers(){
   const zeigen = _ebenenWahl.baeume || placeMode;
   getAllTrees().forEach(t => {
     if(!zeigen) return;
+    if(istWaldgarten(t) && !placeMode) return;   /* v159: Waldgarten als ein Zeichen, Topfplan darunter */
     const pos = kartenPos(t.id);
     if(!pos) return;
     if(filter && t.frucht !== filter) return;
@@ -799,6 +800,7 @@ function renderSatMarkers(){
     satMarkers.push(m);
     satMarkerById[id] = m;
   });
+  if(zeigen && !placeMode) wgKartenZeichen(filter);
   /* Freie Plätze nur für Angemeldete: Besucher suchen Bäume, keine Lücken. */
   const frei = isEditMode() && zeigen && !filter ? freiePlaetze().filter(id => kartenPos(id)) : [];
   frei.forEach(id => {
@@ -850,6 +852,18 @@ function lagePunktZeigen(lat, lng, text){
 
 /* Aus der Baumkarte: auf der Karte zeigen, sonst auf dem alten Foto. */
 function lageZeigen(id){
+  if(typeof L !== 'undefined' && istWaldgarten(getTree(id))){
+    /* v159: Waldgarten-Bäume stehen im Topfplan unter der Karte */
+    ladeLageDaten().then(() => {
+      if(mapLayer !== 'sat') setMapLayer('sat'); else initSatMap();
+      _satErstmals = false;
+      renderSatMarkers();
+      const mitte = wgMitte();
+      if(mitte) satMap.setView(mitte, 19);
+      wgZeigen(id);
+    });
+    return;
+  }
   if(typeof L !== 'undefined'){
     ladeLageDaten().then(() => {
       const pos = kartenPos(id);
@@ -1445,3 +1459,189 @@ document.getElementById('file-import').addEventListener('change', (e)=>{
   };
   reader.readAsText(file);
 });
+
+/* =========================================================================
+   Waldgarten: Topfplan (v159)
+   =========================================================================
+   Im Waldgarten stehen die Bäume Topf an Topf, durchgewurzelt, in
+   Zweierreihen, die zu Gruppen mit Zwischenräumen zusammenstehen (Volkmar
+   19.11.2026). Handy-GPS streut 3–5 m, die Töpfe stehen 30–50 cm auseinander –
+   auf dem Luftbild wäre die Lage dort Zufall. Deshalb:
+   - Karte: ein Zeichen „Waldgarten · Anzahl“ statt einzelner Punkte.
+   - Darunter der Topfplan: Gruppen aus je zwei Reihen, jeder Topf ein Kreis.
+   - Ohne gespeicherten Plan ordnet ihn die App vorläufig aus den GPS-Punkten
+     (Hauptachse, je Gruppe 2 × 5). Angemeldete ordnen per „Plätze ordnen“:
+     Topf antippen, dann Ziel antippen (leer = hinstellen, besetzt = tauschen).
+   Ablage state.waldgarten (Art kataster_waldgarten, öffentlich lesbar, Helfer
+   schreiben): 'aufbau' → {gruppen:[{plaetze}]}, 'b<Baum>' → {g, r, p} (ab 0). */
+const WG_JE_GRUPPE = 5;
+let _wgEdit = false, _wgWahl = null, _wgMarkiert = null;
+function istWaldgarten(t){ return !!t && typeof katStdName === 'function' && katStdName(t.standort_zeile).toLowerCase() === 'waldgarten'; }
+function wgBaeume(){ return getAllTrees().filter(istWaldgarten); }
+function wgGespeichert(){ const w = state.waldgarten || {}; return w.aufbau && Array.isArray(w.aufbau.gruppen) ? w : null; }
+function wgPlatzGespeichert(id){ const w = wgGespeichert(); return w ? (w[`b${id}`] || null) : null; }
+/* Vorläufig aus GPS: Punkte auf die Hauptachse (Hauptkomponente) legen, der Reihe nach füllen. */
+function wgVorschlag(baeume){
+  const mit = baeume.map(t => ({ id:String(t.id), p:kartenPos(t.id) }));
+  const pts = mit.filter(x => x.p);
+  let ax = 1, ay = 0;
+  if(pts.length > 1){
+    const mx = pts.reduce((s, x) => s + x.p.lng, 0) / pts.length, my = pts.reduce((s, x) => s + x.p.lat, 0) / pts.length;
+    const k = Math.cos(my * Math.PI / 180);
+    let sxx = 0, syy = 0, sxy = 0;
+    pts.forEach(x => { const dx = (x.p.lng - mx) * k, dy = x.p.lat - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+    const w = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+    ax = Math.cos(w) * k; ay = Math.sin(w);
+  }
+  const wert = x => x.p ? x.p.lng * ax + x.p.lat * ay : Infinity;
+  mit.sort((a, b) => wert(a) - wert(b) || a.id.localeCompare(b.id, 'de', {numeric:true}));
+  const je = 2 * WG_JE_GRUPPE, belegung = {};
+  mit.forEach((x, i) => { const k = i % je; belegung[x.id] = { g:Math.floor(i / je), r:k % 2, p:Math.floor(k / 2) }; });
+  const gruppen = Array.from({ length:Math.max(1, Math.ceil(mit.length / je)) }, () => ({ plaetze:WG_JE_GRUPPE }));
+  return { gruppen, belegung };
+}
+/* Der Plan, wie er gilt: gespeichert, sonst vorläufig. */
+function wgPlan(){
+  const baeume = wgBaeume();
+  const w = wgGespeichert();
+  if(!w) return Object.assign(wgVorschlag(baeume), { vorlaeufig:true, ohne:[] });
+  const gruppen = w.aufbau.gruppen.map(g => ({ plaetze:Math.max(1, parseInt(g.plaetze, 10) || 1) }));
+  const belegung = {}, ohne = [], besetzt = new Set();
+  baeume.forEach(t => {
+    const b = w[`b${t.id}`];
+    const k = b && gruppen[b.g] && b.p < gruppen[b.g].plaetze && (b.r === 0 || b.r === 1) ? `${b.g}-${b.r}-${b.p}` : '';
+    if(k && !besetzt.has(k)){ besetzt.add(k); belegung[String(t.id)] = { g:b.g, r:b.r, p:b.p }; } else ohne.push(String(t.id));
+  });
+  return { gruppen, belegung, vorlaeufig:false, ohne };
+}
+function wgPlatzText(id){
+  const b = wgPlan().belegung[String(id)];
+  return b ? `Gruppe ${b.g + 1}, Reihe ${b.r + 1}, Platz ${b.p + 1}` : '';
+}
+function wgMitte(){
+  const f = kartenObjekte().find(o => o.geo && katStdName(o.name).toLowerCase() === 'waldgarten');
+  const punkte = f ? [].concat(...(Array.isArray(f.geo[0][0]) ? f.geo : [f.geo])) : wgBaeume().map(t => kartenPos(t.id)).filter(Boolean).map(p => [p.lat, p.lng]);
+  if(!punkte.length) return null;
+  return [punkte.reduce((s, p) => s + p[0], 0) / punkte.length, punkte.reduce((s, p) => s + p[1], 0) / punkte.length];
+}
+/* Kartenzeichen – aus renderSatMarkers. */
+function wgKartenZeichen(filter){
+  const n = wgBaeume().filter(t => !filter || t.frucht === filter).length;
+  const mitte = n && wgMitte();
+  if(!mitte) return;
+  const icon = L.divIcon({ className:'kp-huelle', html:`<span class="kp-wg"><b>${n}</b><span>Waldgarten</span></span>`, iconSize:[44, 44], iconAnchor:[22, 22] });
+  const m = L.marker(mitte, { icon, keyboard:false, zIndexOffset:500 });
+  m.bindTooltip(`Waldgarten – ${n} Bäume in Töpfen, Topfplan unter der Karte`, { direction:'top', offset:[0, -20] });
+  m.on('click', () => { if(!placeMode && !(typeof _kb !== 'undefined' && _kb)) wgZeigen(); });
+  m.addTo(satMap);
+  satMarkers.push(m);
+}
+function wgZeigen(id){
+  const el = document.getElementById('wg-plan');
+  if(!el) return;
+  _wgMarkiert = id === undefined ? null : String(id);
+  el.hidden = false;
+  wgZeichnen();
+  setTimeout(() => {
+    const ziel = (_wgMarkiert && el.querySelector(`[data-wg="${CSS.escape(_wgMarkiert)}"]`)) || el;
+    ziel.scrollIntoView({ block:_wgMarkiert ? 'center' : 'start', behavior:'smooth' });
+  }, 60);
+}
+function wgSchliessen(){
+  const el = document.getElementById('wg-plan');
+  if(el) el.hidden = true;
+  _wgEdit = false; _wgWahl = null; _wgMarkiert = null;
+}
+function wgZeichnen(){
+  const el = document.getElementById('wg-plan');
+  if(!el || el.hidden) return;
+  const plan = wgPlan();
+  const darf = isEditMode();
+  const anPlatz = {};
+  Object.entries(plan.belegung).forEach(([id, b]) => { anPlatz[`${b.g}-${b.r}-${b.p}`] = id; });
+  const farbe = t => KARTEN_FARBEN[((t && t.frucht) || '').toLowerCase()] || KARTEN_FARBE_SONST;
+  const topf = (id, g, r, p) => {
+    const t = id ? getTree(id) : null;
+    const kl = ['wg-topf', id ? '' : 'leer', id && id === _wgWahl ? 'gewaehlt' : '', id && id === _wgMarkiert ? 'markiert' : ''].filter(Boolean).join(' ');
+    const titel = id ? `${id} — ${t ? baumSortenText(t) : ''}` : 'freier Platz';
+    return `<button type="button" class="${kl}"${id ? ` data-wg="${escAttr(id)}" style="--kp:${farbe(t)}"` : ''} title="${escAttr(titel)}" aria-label="${escAttr(titel)}" onclick="wgTippen('${escAttr(id || '')}',${g},${r},${p})">${id ? escHtml(id) : ''}</button>`;
+  };
+  const gruppen = plan.gruppen.map((gr, g) => {
+    const reihe = r => Array.from({ length:gr.plaetze }, (_, p) => topf(anPlatz[`${g}-${r}-${p}`], g, r, p)).join('');
+    const leer = !Object.values(plan.belegung).some(b => b.g === g);
+    return `<div class="wg-gruppe">
+        <div class="wg-gkopf"><span>Gruppe ${g + 1}</span>${_wgEdit ? `<span class="wg-gknoepfe">
+          <button type="button" class="ka-link inline" onclick="wgPlaetze(${g},1)">+ Platz</button>
+          <button type="button" class="ka-link inline" onclick="wgPlaetze(${g},-1)">− Platz</button>
+          ${leer ? `<button type="button" class="ka-link inline" onclick="wgGruppeWeg(${g})">Gruppe entfernen</button>` : ''}</span>` : ''}</div>
+        <div class="wg-reihen" style="grid-template-columns:repeat(${gr.plaetze}, var(--wg-topf))">${reihe(0)}${reihe(1)}</div>
+      </div>`;
+  }).join('');
+  const ohne = plan.ohne.map(id => { const t = getTree(id);
+    return `<button type="button" class="wg-chip${id === _wgWahl ? ' gewaehlt' : ''}" data-wg="${escAttr(id)}" style="--kp:${farbe(t)}" onclick="wgTippen('${escAttr(id)}',-1,-1,-1)">${escHtml(id)} ${escHtml(t ? (t.sorte || '') : '')}</button>`; }).join('');
+  el.innerHTML = `<div class="wg-kopf">
+      <h3>Waldgarten</h3><span class="wg-zahl">${wgBaeume().length} Bäume in Töpfen</span>
+      <button type="button" class="wg-zu" onclick="wgSchliessen()" aria-label="Topfplan schließen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+    </div>
+    <p class="wg-hinweis">${_wgEdit ? (_wgWahl ? `<b>${escHtml(_wgWahl)}</b> gewählt – jetzt den Zielplatz antippen (frei: hinstellen, besetzt: tauschen).` : 'Topf antippen, dann den Zielplatz.')
+      : `Die Töpfe stehen dicht in Doppelreihen – dafür ist GPS zu ungenau, deshalb dieser Plan. Tippe einen Topf an.${plan.vorlaeufig ? ' <i>Anordnung vorläufig aus GPS.</i>' : ''}`}</p>
+    ${gruppen}
+    ${_wgEdit ? `<button type="button" class="btn secondary wg-neu" onclick="wgGruppeNeu()">+ Gruppe</button>` : ''}
+    ${plan.ohne.length ? `<div class="wg-ohne"><div class="wg-gkopf"><span>Noch ohne Platz</span></div>${ohne}</div>` : ''}
+    ${darf ? `<div class="wg-knoepfe">${_wgEdit ? `<button type="button" class="btn" onclick="wgBearbeiten(false)">Fertig</button>`
+      : `<button type="button" class="btn secondary" onclick="wgBearbeiten(true)">Plätze ordnen</button>`}</div>` : ''}`;
+}
+function wgSpeichern(){
+  saveState();
+  wgZeichnen();
+}
+function wgBearbeiten(an){
+  if(an && !isEditMode()) return;
+  _wgEdit = !!an; _wgWahl = null;
+  /* Beim ersten Ordnen wird der vorläufige Plan zum gespeicherten. */
+  if(_wgEdit && !wgGespeichert()){
+    const v = wgVorschlag(wgBaeume());
+    if(!state.waldgarten) state.waldgarten = {};
+    state.waldgarten.aufbau = { gruppen:v.gruppen };
+    Object.entries(v.belegung).forEach(([id, b]) => { state.waldgarten[`b${id}`] = b; });
+    showToast('Vorläufiger Plan übernommen – jetzt Töpfe zurechtrücken', 'success');
+    wgSpeichern();
+    return;
+  }
+  wgZeichnen();
+}
+function wgTippen(id, g, r, p){
+  if(!_wgEdit){ if(id){ _wgMarkiert = id; openBaumModal(id); } return; }
+  if(!_wgWahl){ if(id){ _wgWahl = id; wgZeichnen(); } return; }
+  if(id === _wgWahl){ _wgWahl = null; wgZeichnen(); return; }
+  if(g < 0){ _wgWahl = id; wgZeichnen(); return; }   /* anderen „ohne Platz“ wählen */
+  const w = state.waldgarten;
+  const von = w[`b${_wgWahl}`];
+  if(id){ if(von) w[`b${id}`] = Object.assign({}, von); else delete w[`b${id}`]; }
+  w[`b${_wgWahl}`] = { g, r, p };
+  if(typeof protokollEintrag === 'function') protokollEintrag('lage', _wgWahl, `Topfplan Gruppe ${g + 1}, Reihe ${r + 1}, Platz ${p + 1}`);
+  _wgWahl = null;
+  wgSpeichern();
+}
+function wgPlaetze(g, plus){
+  const w = state.waldgarten, gr = w.aufbau.gruppen[g];
+  if(!gr) return;
+  if(plus < 0){
+    const letzte = gr.plaetze - 1;
+    if(gr.plaetze <= 1 || Object.values(wgPlan().belegung).some(b => b.g === g && b.p === letzte)){ showToast('Der letzte Platz ist besetzt – erst den Topf umstellen.', 'error'); return; }
+  }
+  w.aufbau = { gruppen:w.aufbau.gruppen.map((x, i) => i === g ? { plaetze:x.plaetze + plus } : x) };
+  wgSpeichern();
+}
+function wgGruppeNeu(){
+  const w = state.waldgarten;
+  w.aufbau = { gruppen:w.aufbau.gruppen.concat([{ plaetze:WG_JE_GRUPPE }]) };
+  wgSpeichern();
+}
+function wgGruppeWeg(g){
+  const w = state.waldgarten;
+  if(Object.values(wgPlan().belegung).some(b => b.g === g)) return;
+  w.aufbau = { gruppen:w.aufbau.gruppen.filter((_, i) => i !== g) };
+  Object.keys(w).forEach(k => { if(k !== 'aufbau' && w[k] && w[k].g > g) w[k] = Object.assign({}, w[k], { g:w[k].g - 1 }); });
+  wgSpeichern();
+}

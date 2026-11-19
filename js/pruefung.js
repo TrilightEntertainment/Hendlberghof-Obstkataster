@@ -443,6 +443,7 @@ function renderPruefung(){
       <div class="pr-balken"><div style="width:${anteil}%"></div></div>
       <div class="pr-zahlen">${zaehler}</div>
     </div>
+    ${isAdmin() && bereitZahl ? `<button class="btn pr-uebernahme-oben" data-pr="uebernahme">Ins Kataster übernehmen (${bereitZahl})</button>` : ''}
     ${pruefFundForm ? renderPruefFundForm() : ''}`;
   wurzel.innerHTML = `
     ${begriffe.length || pruefEinzeln ? '' : `
@@ -457,7 +458,6 @@ function renderPruefung(){
     ${mehr > 0 ? `<button class="btn secondary pr-mehr" data-pr="mehr">${Math.min(mehr, PRUEF_SEITE)} weitere anzeigen (${mehr} übrig)</button>` : ''}
     <div class="pr-fuss">
       <button class="btn secondary" data-pr="fund-neu">Neu erfassen</button>
-      ${isAdmin() && bereitZahl ? `<button class="btn" data-pr="uebernahme">Ins Kataster übernehmen (${bereitZahl})</button>` : ''}
       <button class="btn secondary" data-pr="export">Ergebnisse als Excel</button>
       ${isAdmin() ? '<button class="btn secondary" data-pr="liste-laden">Prüfliste neu laden …</button>' : ''}
       <div class="pr-quelle">Liste: ${escHtml(pruefung.listeQuelle || '–')}, Stand ${escHtml(pruefDatum(pruefung.listeStand))}</div>

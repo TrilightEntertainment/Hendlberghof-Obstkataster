@@ -28,7 +28,7 @@ const HOF_BASIS_KEY = 'hendlberghof_hofsync_v1';
 const HOF_SCHLUESSEL_KEY = 'ansatzbuch.schluessel';
 const HOF_NAME_KEY = 'hendlberghof_helfername';
 const HOF_TAKT_MS = 30000;
-const HOF_HELFER_SCHREIBEN = ['kataster_lage', 'kataster_lage_weg', 'kataster_fotolage', 'kataster_ernte',
+const HOF_HELFER_SCHREIBEN = ['kataster_waldgarten', 'kataster_lage', 'kataster_lage_weg', 'kataster_fotolage', 'kataster_ernte',
   'kataster_sukzession', 'kataster_phaenologie', 'kataster_pruefergebnis', 'kataster_prueffund',
   'kataster_hinweis', 'kataster_protokoll', 'kataster_aufgabe'];
 const HOF_HELFER_LESEN_PRIVAT = ['kataster_ernte', 'kataster_pruefliste', 'kataster_pruefinfo', 'kataster_pruefergebnis', 'kataster_prueffund',
@@ -48,6 +48,7 @@ const HOF_FAECHER = [
   _hofState('customTrees', 'kataster_eigenbaum', 'liste', {feld: 'id'}),
   _hofState('sortenEdits', 'kataster_sortenangaben', 'map'),
   _hofState('karte', 'kataster_karte', 'map'),
+  _hofState('waldgarten', 'kataster_waldgarten', 'map'),                 /* v159: Topfplan Waldgarten, öffentlich lesbar */
   _hofState('ernten', 'kataster_ernte', 'map', {privat: true}),          /* v158: Erntemengen nur angemeldet (Betriebsdaten) */
   _hofState('phaenologie', 'kataster_phaenologie', 'map'),
   _hofState('sukzession', 'kataster_sukzession', 'map'),

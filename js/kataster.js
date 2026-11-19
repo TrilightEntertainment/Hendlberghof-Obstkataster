@@ -62,7 +62,7 @@ function getVerwendung(t){
    Auswahl – ohne Auswahl alle Bäume. */
 let _katArt = '';          /* '' = Übersicht, sonst frucht oder '__ohne' */
 let _katWuchs = '';
-function katOhneStandort(t){ return !(state.satPositions || {})[t.id] && !(state.positions || {})[t.id]; }
+function katOhneStandort(t){ return !(state.satPositions || {})[t.id] && !(state.positions || {})[t.id] && !(typeof istWaldgarten === 'function' && istWaldgarten(t) && wgPlatzGespeichert(t.id)); }
 function getFilteredBaumRows(){
   const feld = document.getElementById('baum-search');
   const q = feld ? feld.value.trim().toLowerCase() : '';
@@ -1929,9 +1929,11 @@ function openBaumModal(id, nr){
     ${symbol('Schließen', 'closeModal()', `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>`)}
   </div>`;
 
+  /* Waldgarten (v159): Platz im Topfplan statt Stecknadel */
+  const wg = typeof istWaldgarten === 'function' && istWaldgarten(t);
   const lageZeile = `<div class="karte-lage">
-      <span class="kl-ort">${SVG_NADEL}${standort ? escHtml(standort) : '<span class="empty">Standort nicht eingetragen</span>'}</span>
-      ${hatNadel ? `<button class="ka-link" onclick="showOnLageplan('${ti}', true)">Im Lageplan</button>` : `<span class="ka-info">keine Stecknadel${angemeldet ? katNadelKnopf(id, false) : ''}</span>`}
+      <span class="kl-ort">${SVG_NADEL}${standort ? `${escHtml(standort)}${wg && wgPlatzText(id) ? `<span class="kl-platz"> · ${escHtml(wgPlatzText(id))}</span>` : ''}` : '<span class="empty">Standort nicht eingetragen</span>'}</span>
+      ${wg ? `<button class="ka-link" onclick="showOnLageplan('${ti}', true)">Im Topfplan</button>` : hatNadel ? `<button class="ka-link" onclick="showOnLageplan('${ti}', true)">Im Lageplan</button>` : `<span class="ka-info">keine Stecknadel${angemeldet ? katNadelKnopf(id, false) : ''}</span>`}
     </div>
 `;
 
@@ -2889,7 +2891,8 @@ function erntekalender(){
   const jetzt = new Date(), jahr = jetzt.getFullYear();
   const sorten = {};
   getAllTrees().forEach(t => {
-    if(!t.ausgepflanzt || t.id_placeholder) return;
+    /* Waldgarten zählt mit: durchgewurzelt, trägt schon (Volkmar 19.11.2026) */
+    if((!t.ausgepflanzt && !(typeof istWaldgarten === 'function' && istWaldgarten(t))) || t.id_placeholder) return;
     baumSorten(t).forEach(s => {
       if(!s.sorte || s.zustand === 'ausgefallen') return;
       const e = sorten[s.sorte] || (sorten[s.sorte] = { sorte:s.sorte, baeume:[], bspBaum:null, ernten:{} });
