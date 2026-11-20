@@ -632,6 +632,15 @@
   .konto-menue[hidden]{display:none;}
   .konto-kopf{padding:8px 16px 10px;font-size:.82rem;color:var(--muted);border-bottom:1px solid var(--border);margin-bottom:4px;line-height:1.4;}
   .konto-kopf b{display:block;color:var(--waldrand);font-size:.95rem;}
+  /* Version (v162) */
+  .konto-version{padding:8px 16px 6px;font-size:.75rem;color:var(--muted);border-top:1px solid var(--border);margin-top:4px;}
+  .konto-menue button.konto-neu{color:var(--waldrand);font-weight:600;box-shadow:inset 2px 0 0 var(--stroh);}
+  .neue-version{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:1250;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:8px 6px 8px 14px;background:#fff;border:1px solid var(--stroh);border-radius:10px;font-size:.9rem;color:var(--waldrand);}
+  .neue-version[hidden]{display:none;}
+  .neue-version span{flex:1;min-width:0;}
+  .neue-version .btn{padding:7px 14px;min-height:36px;}
+  .neue-version-zu{border:none;background:none;color:var(--muted);min-width:40px;min-height:40px;cursor:pointer;}
+  .hilfe-version{font-size:.82rem;color:var(--muted);text-align:center;margin:18px 0 6px;}
   .konto-menue button{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:none;padding:11px 16px;font:inherit;font-size:.95rem;color:var(--waldrand);cursor:pointer;}
   .konto-menue button:hover{background:#faf7ef;color:var(--waldrand);}
   .konto-menue button.konto-ab{color:var(--dachziegel);border-top:1px solid var(--border);margin-top:4px;}
@@ -1189,6 +1198,7 @@ Keine Internetverbindung — Offline-Modus
   </span>
 </nav>
 <div id="konto-menue" class="konto-menue" hidden></div>
+<div id="neue-version" class="neue-version" role="status" hidden></div>
 
 
 <main>
@@ -1544,8 +1554,11 @@ Keine Internetverbindung — Offline-Modus
 <dd>Sechs kurze Fragen – am Ende steht der passende Baum für deinen Garten, mit Genusskalender und Richtpreis. „Merken“ legt Bäume auf deine Merkliste (sie bleibt auf diesem Gerät), „Beratung anfragen“ schickt deine Frage direkt an den Hof – wir melden uns bei dir.</dd>
 <dt>Als App aufs Handy</dt>
 <dd>iPhone: in Safari „Teilen“ → „Zum Home-Bildschirm“. Android: in Chrome Menü → „Zum Startbildschirm hinzufügen“.</dd>
+<dt>Neue Version</dt>
+<dd>Gibt es eine neue Version, erscheint unten „Neue Version … ist da“ → „Neu laden“. Welche Version läuft, steht unten im Menü hinter dem Personen-Symbol und hier.</dd>
 </dl>
 </div>
+<p class="hilfe-version">Version <span class="app-version"></span> · <button type="button" class="ka-link inline" onclick="versionPruefenKnopf()">Auf neue Version prüfen</button></p>
 
 </div>
 </section>
@@ -1636,10 +1649,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=161"></script>
-<script src="js/kataster.js?v=161"></script>
-<script src="js/lageplan.js?v=161"></script>
-<script src="js/start.js?v=161"></script>
+<script src="js/kern.js?v=162"></script>
+<script src="js/kataster.js?v=162"></script>
+<script src="js/lageplan.js?v=162"></script>
+<script src="js/start.js?v=162"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1651,12 +1664,12 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=161"></script>
-<script src="js/shop.js?v=161"></script>
-<script src="js/konfigurator.js?v=161"></script>
-<script src="js/pruefung.js?v=161"></script>
-<script src="js/baumfinder.js?v=161"></script>
-<script src="js/hofsync.js?v=161"></script>
-<script src="js/auswahl.js?v=161"></script>
+<script src="js/berater.js?v=162"></script>
+<script src="js/shop.js?v=162"></script>
+<script src="js/konfigurator.js?v=162"></script>
+<script src="js/pruefung.js?v=162"></script>
+<script src="js/baumfinder.js?v=162"></script>
+<script src="js/hofsync.js?v=162"></script>
+<script src="js/auswahl.js?v=162"></script>
 </body>
 </html>

@@ -144,8 +144,10 @@ function kontoMenue(ev){
     ${on && !admin ? `<button type="button" onclick="kontoMenueZu();hofHelferNameFragen()">Namen ändern</button>` : ''}
     <button type="button" onclick="kontoMenueZu();openBestelllisteModal()">${on ? 'Merklisten' : 'Meine Merkliste'}${merkZahl ? ` (${merkZahl})` : ''}</button>
     <button type="button" onclick="kontoMenueZu();activateTab('hilfe')">Hilfe</button>
+    ${_versionNeu ? `<button type="button" class="konto-neu" onclick="kontoMenueZu();neueVersionLaden()">Neue Version ${_versionNeu} laden</button>` : ''}
     ${on ? `<button type="button" class="konto-ab" onclick="kontoMenueZu();handleLoginToggle()">Abmelden</button>`
-         : `<button type="button" onclick="kontoMenueZu();showLoginDialog()">Anmelden</button>`}`;
+         : `<button type="button" onclick="kontoMenueZu();showLoginDialog()">Anmelden</button>`}
+    <div class="konto-version">Version ${APP_VERSION || '?'}</div>`;
   /* Unter dem Symbol, das gerade sichtbar ist (die Leiste kann am Handy scrollen). */
   const knopf = (ev && ev.currentTarget) || document.querySelector('.btn-login-toggle');
   const r = knopf.getBoundingClientRect();
@@ -154,6 +156,65 @@ function kontoMenue(ev){
   m.hidden = false;
   document.querySelectorAll('.btn-login-toggle').forEach(b => b.setAttribute('aria-expanded', 'true'));
 }
+/* ---------- Neue Version (v162, Volkmar 20.11.2026) ----------
+   Am iPhone bleibt die Home-Bildschirm-App oft tagelang im Speicher und zeigt
+   beim Öffnen den alten Stand. Deshalb beim Zurückkehren in die App still beim
+   Server nachfragen (sw.js trägt die Versionsnummer) und eine Zeile zeigen.
+   Kein automatisches Neuladen: Ein halb ausgefülltes Formular ginge verloren. */
+const VERSION_PRUEFEN_MS = 10 * 60 * 1000;
+let _versionGeprueft = 0;
+let _versionNeu = 0;
+async function versionPruefen(sofort){
+  if(!APP_VERSION || navigator.onLine === false) return false;
+  if(!sofort && Date.now() - _versionGeprueft < VERSION_PRUEFEN_MS) return false;
+  _versionGeprueft = Date.now();
+  try {
+    /* Ohne Anhang an der Adresse: Der Service Worker legt jede Antwort ab,
+       ein ?zeit=… ergäbe bei jeder Prüfung einen neuen Eintrag. */
+    const r = await fetch('./sw.js', { cache:'no-store' });
+    if(!r.ok) return false;
+    const m = (await r.text()).match(/hendlberghof-v(\d+)/);
+    const neu = m ? parseInt(m[1], 10) : 0;
+    if(neu > APP_VERSION){
+      _versionNeu = neu;
+      neueVersionZeigen();
+      return true;
+    }
+  } catch(e) { /* ohne Netz: beim nächsten Mal */ }
+  return false;
+}
+function neueVersionZeigen(){
+  const el = document.getElementById('neue-version');
+  if(!el || !_versionNeu) return;
+  el.innerHTML = `
+    <span>Neue Version ${_versionNeu} ist da.</span>
+    <button type="button" class="btn" onclick="neueVersionLaden()">Neu laden</button>
+    <button type="button" class="neue-version-zu" aria-label="Später" title="Später" onclick="document.getElementById('neue-version').hidden = true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>`;
+  el.hidden = false;
+}
+async function neueVersionLaden(){
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if(reg) await reg.update();
+  } catch(e) { /* Neuladen holt sie trotzdem vom Server */ }
+  location.reload();
+}
+async function versionPruefenKnopf(){
+  const neu = await versionPruefen(true);
+  if(!neu) showToast(navigator.onLine === false ? 'Ohne Internet lässt sich das nicht prüfen.' : `Du hast die neueste Version (${APP_VERSION}).`, 'info', 3500);
+}
+function versionAnzeigen(){
+  document.querySelectorAll('.app-version').forEach(el => { el.textContent = APP_VERSION || '?'; });
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') versionPruefen(); });
+window.addEventListener('pageshow', ev => { if(ev.persisted) versionPruefen(true); });
+window.addEventListener('online', () => versionPruefen());
+document.addEventListener('DOMContentLoaded', () => {
+  versionAnzeigen();
+  setTimeout(() => versionPruefen(true), 8000);
+});
+setInterval(() => { if(document.visibilityState === 'visible') versionPruefen(); }, VERSION_PRUEFEN_MS);
+
 function kontoZu(art){
   activateTab('baumkataster');
   const s = document.getElementById('baum-search');

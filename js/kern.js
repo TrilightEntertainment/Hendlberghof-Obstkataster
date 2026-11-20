@@ -7,6 +7,13 @@
    Hoisting mehr, und start.js setzt window.__dataReadyPromise, das berater.js
    beim Laden bereits liest. */
 
+/* Versionsnummer der laufenden App (v162): aus dem eigenen ?v= dieser Datei,
+   das bei jedem Veröffentlichen hochgezählt wird. 0 = unbekannt. */
+const APP_VERSION = (() => {
+  const m = String((document.currentScript && document.currentScript.src) || '').match(/[?&]v=(\d+)/);
+  return m ? parseInt(m[1], 10) : 0;
+})();
+
 let BAUM_DATA = [];
 let SORTEN_DATA = [];
 /* Nie existierende Platzhalter-IDs, die aus alten Importen stammen und
