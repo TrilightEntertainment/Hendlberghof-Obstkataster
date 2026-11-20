@@ -687,7 +687,7 @@ function renderPruefStandort(e, r){
   return `
       <div class="pr-zeile pr-standort${geaendert ? ' geaendert' : ''}">
         <label for="pr-standort-${pnr}" class="pr-zeile-label">Standort</label>
-        <input type="text" id="pr-standort-${pnr}" list="pr-dl-standorte" data-pr-korr="standort" data-pnr="${pnr}"
+        <input type="text" id="pr-standort-${pnr}" list="pr-dl-standorte" data-pr-korr="standort" data-pnr="${pnr}" data-aw="knoepfe"
                value="${escAttr(pruefWert(e, r, 'standort'))}" placeholder="z. B. Böschung 2, Waldgarten" autocomplete="off">
         ${geaendert ? `<span class="pr-orig">Liste: ${o ? escHtml(o) : '–'}</span>` : ''}
       </div>`;
@@ -700,7 +700,7 @@ function renderPruefFundAngaben(e){
       ${weitere.length ? `<div class="pr-ms">Mehrsortenbaum, weitere Sorten: ${weitere.map(w=> escHtml([w.nr, w.sorte, w.frucht && `(${w.frucht})`, w.veredelt && `veredelt ${w.veredelt}`].filter(Boolean).join(' '))).join(' · ')}</div>` : ''}
       <div class="pr-fund-angaben">
         <label class="pr-feld">Anzahl<input type="number" min="1" step="1" inputmode="numeric" data-pr-anzahl="${pnr}" value="${escAttr(String(e.anzahl || 1))}"></label>
-        <label class="pr-feld">Vermehrung<select data-pr-vermehrung="${pnr}">
+        <label class="pr-feld">Vermehrung<select data-pr-vermehrung="${pnr}" data-aw="knoepfe">
           ${[''].concat(PRUEF_VERMEHRUNG).map(v=>`<option value="${escAttr(v)}"${(e.vermehrung||'')===v?' selected':''}>${v ? escHtml(v) : '–'}</option>`).join('')}</select></label>
         <label class="pr-feld">Herkunft (Baum-Nr.)<input type="text" data-pr-herkunft="${pnr}" value="${escAttr(e.herkunft || '')}" autocomplete="off" autocapitalize="characters"></label>
       </div>`;
@@ -738,9 +738,11 @@ function renderPruefAngaben(e, r, ohneStandort){
     const o = pruefOriginal(e, feld);
     return `<span class="pr-orig">Liste: ${o ? escHtml(o) : '–'}</span>`;
   };
+  /* Auswahl per Knopf bzw. Blatt (v160), siehe js/auswahl.js */
+  const aw = feld => feld === 'sorte' ? 'data-aw="blatt" data-aw-feld="sorte"' : 'data-aw="knoepfe"';
   const text = (feld, label, liste, platzhalter) => `
         <label class="pr-feld${pruefGeaendert(e, r, feld) ? ' geaendert' : ''}">${label}
-          <input type="text" list="${liste}" data-pr-korr="${feld}" data-pnr="${pnr}" value="${escAttr(w(feld))}"
+          <input type="text" list="${liste}" data-pr-korr="${feld}" data-pnr="${pnr}" ${aw(feld)} value="${escAttr(w(feld))}"
                  placeholder="${escAttr(platzhalter || '')}" autocomplete="off">${orig(feld)}</label>`;
   /* Pflanzjahr: Jahr plus Jahreszeit — „2024 f“ aus der Tabelle heißt Frühjahr. */
   const pj = w('ausgepflanzt');
@@ -756,11 +758,11 @@ function renderPruefAngaben(e, r, ohneStandort){
         <div class="pr-angaben-raster">
           ${text('unterlage', 'Unterlage', 'pr-dl-unterlagen', 'z. B. MM106')}
           <label class="pr-feld${pruefGeaendert(e, r, 'veredelt') ? ' geaendert' : ''}">Veredelt
-            <select data-pr-korr="veredelt" data-pnr="${pnr}">${pruefJahrOptionen(w('veredelt'), ['nicht veredelt', 'unbekannt'])}</select>${orig('veredelt')}</label>
+            <select data-pr-korr="veredelt" data-pnr="${pnr}" data-aw="jahre">${pruefJahrOptionen(w('veredelt'), ['nicht veredelt', 'unbekannt'])}</select>${orig('veredelt')}</label>
           <label class="pr-feld${pruefGeaendert(e, r, 'ausgepflanzt') ? ' geaendert' : ''}">Gepflanzt
             <span class="pr-doppel">
-              <select data-pr-korr="ausgepflanzt" data-pr-teil="jahr" data-pnr="${pnr}">${pruefJahrOptionen(pjJahr)}</select>
-              <select data-pr-korr="ausgepflanzt" data-pr-teil="zeit" data-pnr="${pnr}">
+              <select data-pr-korr="ausgepflanzt" data-pr-teil="jahr" data-pnr="${pnr}" data-aw="jahre">${pruefJahrOptionen(pjJahr)}</select>
+              <select data-pr-korr="ausgepflanzt" data-pr-teil="zeit" data-pnr="${pnr}" data-aw="knoepfe">
                 ${['', 'Frühjahr', 'Herbst'].map(z=>`<option value="${z}" ${z===pjZeit?'selected':''}>${z || 'Jahreszeit'}</option>`).join('')}
               </select>
             </span>${orig('ausgepflanzt')}</label>
@@ -787,18 +789,18 @@ function renderPruefFundForm(){
       <p class="pr-scan-hinweis">Ein Baum oder mehrere gleiche Töpfe, die auf keiner Liste stehen.</p>
       <div class="pr-fund-raster">
         <label class="pr-fund-breit">Etikett-Nr.<input type="text" id="pr-fund-etikett" value="${escAttr(f.etikett || '')}" autocomplete="off" autocapitalize="characters" placeholder="falls vorhanden"></label>
-        <label>Obstart<input type="text" id="pr-fund-art" list="pr-fund-arten" autocomplete="off"></label>
-        <label>Sorte<input type="text" id="pr-fund-sorte" list="pr-fund-sorten" autocomplete="off" placeholder="leer, wenn unbekannt"></label>
-        <label>Unterlage<input type="text" id="pr-fund-unterlage" list="pr-dl-unterlagen" autocomplete="off" placeholder="z. B. MM106"></label>
-        <label>Veredelt<select id="pr-fund-veredelt">${pruefJahrOptionen('', ['nicht veredelt', 'unbekannt'])}</select></label>
+        <label>Obstart<input type="text" id="pr-fund-art" list="pr-fund-arten" autocomplete="off" data-aw="knoepfe"></label>
+        <label>Sorte<input type="text" id="pr-fund-sorte" list="pr-fund-sorten" autocomplete="off" placeholder="leer, wenn unbekannt" data-aw="blatt" data-aw-feld="sorte"></label>
+        <label>Unterlage<input type="text" id="pr-fund-unterlage" list="pr-dl-unterlagen" autocomplete="off" placeholder="z. B. MM106" data-aw="knoepfe"></label>
+        <label>Veredelt<select id="pr-fund-veredelt" data-aw="jahre">${pruefJahrOptionen('', ['nicht veredelt', 'unbekannt'])}</select></label>
         <label class="pr-fund-breit">Gepflanzt
           <span class="pr-doppel">
-            <select id="pr-fund-jahr" aria-label="Pflanzjahr">${pruefJahrOptionen('')}</select>
-            <select id="pr-fund-zeit" aria-label="Jahreszeit">${['', 'Frühjahr', 'Herbst'].map(z=>`<option value="${z}">${z || 'Jahreszeit'}</option>`).join('')}</select>
+            <select id="pr-fund-jahr" aria-label="Pflanzjahr" data-aw="jahre">${pruefJahrOptionen('')}</select>
+            <select id="pr-fund-zeit" aria-label="Jahreszeit" data-aw="knoepfe">${['', 'Frühjahr', 'Herbst'].map(z=>`<option value="${z}">${z || 'Jahreszeit'}</option>`).join('')}</select>
           </span></label>
-        <label>Wo steht er?<select id="pr-fund-ort">${PRUEF_ORTE.map(o=>`<option value="${o.id}"${o.id === ort ? ' selected' : ''}>${o.label}</option>`).join('')}</select></label>
-        <label id="pr-fund-standort-feld"${ort === 'beet' ? ' hidden' : ''}>Standort<input type="text" id="pr-fund-standort" list="pr-dl-standorte" value="${escAttr((foto && foto.gruppe.standort) || '')}" autocomplete="off"></label>
-        <label class="pr-fund-breit">Bereich<input type="text" id="pr-fund-gebiet" list="pr-dl-bereiche" value="${escAttr(gebietVorgabe)}" autocomplete="off" placeholder="vorhandenen wählen oder neu eintippen"></label>
+        <label>Wo steht er?<select id="pr-fund-ort" data-aw="knoepfe">${PRUEF_ORTE.map(o=>`<option value="${o.id}"${o.id === ort ? ' selected' : ''}>${o.label}</option>`).join('')}</select></label>
+        <label id="pr-fund-standort-feld"${ort === 'beet' ? ' hidden' : ''}>Standort<input type="text" id="pr-fund-standort" list="pr-dl-standorte" data-aw="knoepfe" value="${escAttr((foto && foto.gruppe.standort) || '')}" autocomplete="off"></label>
+        <label class="pr-fund-breit">Bereich<input type="text" id="pr-fund-gebiet" list="pr-dl-bereiche" data-aw="knoepfe" value="${escAttr(gebietVorgabe)}" autocomplete="off" placeholder="vorhandenen wählen oder neu eintippen"></label>
       </div>
       <div id="pr-fund-gps-zeile"${ort === 'beet' ? ' hidden' : ''}>${renderPruefGps({ pnr:PRUEF_FUND_GPS }, f.gps)}</div>
       <details class="pr-angaben" id="pr-fund-ms">
@@ -809,7 +811,7 @@ function renderPruefFundForm(){
       <details class="pr-angaben" id="pr-fund-mehr"${ort === 'beet' ? ' open' : ''}>
         <summary>Vermehrung, Herkunft, Anzahl</summary>
         <div class="pr-fund-raster">
-          <label>Vermehrung<select id="pr-fund-vermehrung">${[''].concat(PRUEF_VERMEHRUNG).map(v=>`<option value="${escAttr(v)}">${v ? escHtml(v) : '–'}</option>`).join('')}</select></label>
+          <label>Vermehrung<select id="pr-fund-vermehrung" data-aw="knoepfe">${[''].concat(PRUEF_VERMEHRUNG).map(v=>`<option value="${escAttr(v)}">${v ? escHtml(v) : '–'}</option>`).join('')}</select></label>
           <label>Herkunft (Baum-Nr.)<input type="text" id="pr-fund-herkunft" autocomplete="off" autocapitalize="characters" placeholder="z. B. 922"></label>
           <label>Anzahl<input type="number" id="pr-fund-anzahl" min="1" step="1" inputmode="numeric" value="1"></label>
         </div>

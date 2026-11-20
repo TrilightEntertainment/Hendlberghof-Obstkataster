@@ -400,8 +400,24 @@ function buildEditForm(t, isNew, isSort){
     </div>`;
 }
 
+/* Wie jedes Feld ausgewählt wird (v160, Volkmar 20.11.2026), siehe js/auswahl.js:
+   knoepfe = häufigste Werte zum Antippen, jahre = die letzten drei Jahre,
+   blatt = lange Liste mit Suche. Fehlt ein Feld hier, bleibt es ein Textfeld. */
+const FELD_AUSWAHL = {
+  frucht:'knoepfe', unterlage:'knoepfe', baumform:'knoepfe', standort_zeile:'knoepfe',
+  veredelt:'jahre', ausgepflanzt:'jahre',
+  sorte:'blatt', pflueckzeitpunkt:'blatt', genussreife:'blatt', lagerfaehig:'blatt', ertrag:'blatt'
+};
+function feldAuswahlAttr(f){
+  const art = FELD_AUSWAHL[f.key];
+  if(!art) return '';
+  const leer = f.key === 'baumform' ? ' data-aw-leer="leer: aus der Unterlage geschätzt"' : '';
+  return ` data-aw="${art}"${f.key === 'sorte' ? ' data-aw-feld="sorte"' : ''}${leer}`;
+}
+
 function editFeldHtml(f, t, isNew){
         const val = (t && t[f.key]) ? t[f.key] : '';
+        const aw = feldAuswahlAttr(f);
         const cls = f.full ? ' full' : '';
         if(f.type==='textarea'){
           return `<div class="${cls}"><label>${f.label}</label><textarea name="${f.key}">${escHtml(String(val))}</textarea></div>`;
@@ -413,7 +429,7 @@ function editFeldHtml(f, t, isNew){
           return `<div class="${cls}"><label>${f.label}</label><select name="${f.key}"><option value="">– wählen –</option>${opts}</select></div>`;
         } else if(f.type==='vorschlag'){
           const dl = `dl-edit-${f.key}`;
-          return `<div class="${cls}"><label>${f.label}</label><input type="text" name="${f.key}" list="${dl}" autocomplete="off" value="${escAttr(String(val))}" placeholder="${escAttr(f.placeholder || 'z. B. Apfel')}"><datalist id="${dl}">${f.vorschlaege().map(o=>`<option value="${escAttr(o)}">`).join('')}</datalist></div>`;
+          return `<div class="${cls}"><label>${f.label}</label><input type="text" name="${f.key}" list="${dl}" autocomplete="off" value="${escAttr(String(val))}" placeholder="${escAttr(f.placeholder || 'z. B. Apfel')}"${aw}><datalist id="${dl}">${f.vorschlaege().map(o=>`<option value="${escAttr(o)}">`).join('')}</datalist></div>`;
         } else if(f.type==='checkboxgroup'){
           const current = (t && t[f.key]) || [];
           const boxes = f.opts.map(o=>`<label style="margin-right:12px;font-weight:400;display:inline-block;">
@@ -421,11 +437,11 @@ function editFeldHtml(f, t, isNew){
           </label>`).join('');
           return `<div class="${cls}"><label>${f.label}</label><div>${boxes}</div></div>`;
         } else {
-          /* Nicht bei der ID (sie muss neu sein) und nicht bei der Sorte im
-             Neu-Formular: Dort füllt die eigene Liste auch die übrigen Felder. */
-          const ohneListe = f.key === 'id' || (f.key === 'sorte' && isNew);
+          /* Nicht bei der ID (sie muss neu sein). Die Sorte wählt man seit v160
+             im Auswahlblatt; im Neu-Formular füllt sie danach die übrigen Felder. */
+          const ohneListe = f.key === 'id';
           const dl = `dl-edit-${f.key}`;
-          return `<div class="${cls}"><label>${f.label}</label><input type="text" name="${f.key}"${ohneListe ? '' : ` list="${dl}" autocomplete="off"`} value="${escAttr(String(val))}">${ohneListe ? '' : `<datalist id="${dl}">${feldVorschlaege(f.key).map(o=>`<option value="${escAttr(o)}">`).join('')}</datalist>`}</div>`;
+          return `<div class="${cls}"><label>${f.label}</label><input type="text" name="${f.key}"${ohneListe ? '' : ` list="${dl}" autocomplete="off"`} value="${escAttr(String(val))}"${aw}>${ohneListe ? '' : `<datalist id="${dl}">${feldVorschlaege(f.key).map(o=>`<option value="${escAttr(o)}">`).join('')}</datalist>`}</div>`;
         }
 }
 
@@ -436,8 +452,8 @@ function msZeileHtml(w, dlSorten, dlArten){
   w = w || {};
   return `<div class="ms-zeile">
       <input type="text" name="ms_nr" class="ms-e-nr" value="${escAttr(String(w.nr || ''))}" placeholder="Nr." aria-label="Etikettnummer" autocomplete="off" autocapitalize="characters">
-      <input type="text" name="ms_sorte" class="ms-e-sorte" value="${escAttr(w.sorte || '')}" placeholder="Sorte" aria-label="Sorte" list="${dlSorten || 'dl-ms-sorten'}" autocomplete="off" onchange="msSorteGewaehlt(this)">
-      <input type="text" name="ms_frucht" class="ms-e-frucht" value="${escAttr(w.frucht || '')}" placeholder="Obstart" aria-label="Obstart" list="${dlArten || 'dl-ms-arten'}" autocomplete="off">
+      <input type="text" name="ms_sorte" class="ms-e-sorte" value="${escAttr(w.sorte || '')}" placeholder="Sorte" aria-label="Sorte" list="${dlSorten || 'dl-ms-sorten'}" autocomplete="off" onchange="msSorteGewaehlt(this)" data-aw="blatt" data-aw-feld="sorte">
+      <input type="text" name="ms_frucht" class="ms-e-frucht" value="${escAttr(w.frucht || '')}" placeholder="Obstart" aria-label="Obstart" list="${dlArten || 'dl-ms-arten'}" autocomplete="off" data-aw="blatt">
       <input type="text" name="ms_veredelt" class="ms-e-jahr" value="${escAttr(String(w.veredelt || ''))}" placeholder="veredelt" aria-label="Veredelungsjahr" inputmode="numeric" autocomplete="off">
       <select name="ms_zustand" class="ms-e-zustand" aria-label="Zustand">
         <option value="">Zustand</option>
@@ -618,6 +634,14 @@ function initSorteAutocomplete(){
   if(!form) return;
   const sorteEl = form.querySelector('[name="sorte"]');
   if(!sorteEl) return;
+  /* Seit v160 Auswahlblatt: nach der Wahl einer bekannten Sorte die Felder füllen. */
+  if(sorteEl.dataset.aw === 'blatt'){
+    sorteEl.addEventListener('change', ()=>{
+      const match = SORTEN_DATA.find(s => s.sorte === sorteEl.value.trim());
+      if(match) applySortToForm(form, match);
+    });
+    return;
+  }
   const wrap = document.createElement('div');
   wrap.className = 'sorte-ac-wrap';
   sorteEl.parentNode.insertBefore(wrap, sorteEl);
