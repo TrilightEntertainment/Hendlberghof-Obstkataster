@@ -472,7 +472,7 @@ const FELD_AUSWAHL = {
 function feldAuswahlAttr(f){
   const art = FELD_AUSWAHL[f.key];
   if(!art) return '';
-  const leer = f.key === 'baumform' ? ' data-aw-leer="leer: aus der Unterlage geschätzt"' : '';
+  const leer = f.key === 'baumform' ? ' data-aw-leer="aus der Unterlage"' : '';
   return ` data-aw="${art}"${f.key === 'sorte' ? ' data-aw-feld="sorte"' : ''}${leer}`;
 }
 

@@ -1133,15 +1133,20 @@
 }
 /* Auswahlfelder (v160): Tippknöpfe und Auswahlblatt, siehe js/auswahl.js */
 .aw-versteckt{display:none !important;}
-.aw{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px;align-items:center;}
+.aw-anker{position:relative;}
+.aw{position:absolute;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;background:#fff;border:1px solid var(--stroh);border-radius:10px;}
+.aw[hidden]{display:none;}
+/* Zugeklapptes Feld: sieht aus wie die Eingabefelder daneben, Pfeil wie beim Auswahlblatt. */
+.aw-feld{display:block;width:100%;min-width:0;min-height:38px;padding:8px 30px 8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:.88rem;line-height:1.3;color:var(--text);text-align:left;text-transform:none;letter-spacing:0;font-weight:400;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237A7168' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center;}
+.aw-feld[aria-expanded="true"]{border-color:var(--stroh);}
+.aw-feld-leer{color:var(--muted);}
 .aw-k{font:inherit;font-size:.88rem;line-height:1.2;min-height:36px;padding:7px 12px;border:1px solid var(--border);border-radius:18px;background:transparent;color:var(--text);cursor:pointer;text-transform:none;letter-spacing:0;font-weight:400;-webkit-tap-highlight-color:transparent;}
 .aw-k[aria-pressed="true"]{border:1.5px solid var(--stroh);padding:6.5px 11.5px;color:var(--waldrand);font-weight:600;}
 .aw-k.aw-mehr{border-style:dashed;color:var(--muted);}
 .aw-leer{font-size:.78rem;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400;}
-.edit-form > div:has(> .aw){grid-column:1/-1;}
-#tab-pruefung .pr-angaben-raster > label:has(.aw),#tab-pruefung .pr-fund-raster > label:has(.aw),
 #tab-pruefung .pr-angaben-raster > label:has(.aw-blatt-feld),#tab-pruefung .pr-fund-raster > label:has(.aw-blatt-feld){grid-column:1/-1;}
-#tab-pruefung .pr-doppel:has(.aw){flex-direction:column;gap:4px;}
+#tab-pruefung .pr-doppel .aw-feld{flex:1;}
 /* !important: .edit-form input setzt background als Kurzform und löschte sonst den Pfeil. */
 .aw-blatt-feld{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237A7168' stroke-width='2' stroke-linecap='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 10px center !important;padding-right:30px !important;text-overflow:ellipsis;}
 .aw-blatt-hg{position:fixed;inset:0;z-index:1300;background:rgba(40,54,42,.28);}
@@ -1521,7 +1526,7 @@ Keine Internetverbindung — Offline-Modus
 <dt>Anmelden</dt>
 <dd>Personen-Symbol rechts oben → „Anmelden“, mit dem Helfer-Passwort von Volkmar. Beim ersten Mal wählst du deinen Namen – er steht bei allem, was du in der Prüfung einträgst.</dd>
 <dt>Felder ausfüllen</dt>
-<dd>Obstart, Unterlage, Standort, Jahre: den passenden Knopf antippen. Was nicht dabei ist, steht unter „andere …“ bzw. „früher …“: eine Liste mit Suche, die auch ohne Umlaute findet. Neues dort eintippen und „als neuen Wert übernehmen“; dort lässt sich ein Feld auch leeren. Die Sorte wählst du in derselben Art Liste.</dd>
+<dd>Obstart, Unterlage, Standort, Jahre: Feld antippen, dann klappen die häufigsten Werte als Knöpfe auf – einen antippen. Was nicht dabei ist, steht unter „andere …“ bzw. „früher …“: eine Liste mit Suche, die auch ohne Umlaute findet. Neues dort eintippen und „als neuen Wert übernehmen“; dort lässt sich ein Feld auch leeren. Die Sorte wählst du in derselben Art Liste.</dd>
 <dt>Deine Aufgaben</dt>
 <dd>Ganz oben im Kataster stehen die Aufgaben von Volkmar, die Zahl am Personen-Symbol zeigt, wie viele offen sind. Bei Aufgaben zu einem Baum steht sie auch in dessen Karte. Fertig? „Erledigt“ antippen.</dd>
 <dt>Hinweis an Volkmar</dt>
@@ -1649,10 +1654,10 @@ Keine Internetverbindung — Offline-Modus
 
 <!-- Aus einem einzelnen Script-Block herausgeloest (F6). Reihenfolge ist
      bindend: Ueber Dateigrenzen hinweg gibt es kein Hoisting mehr. -->
-<script src="js/kern.js?v=162"></script>
-<script src="js/kataster.js?v=162"></script>
-<script src="js/lageplan.js?v=162"></script>
-<script src="js/start.js?v=162"></script>
+<script src="js/kern.js?v=163"></script>
+<script src="js/kataster.js?v=163"></script>
+<script src="js/lageplan.js?v=163"></script>
+<script src="js/start.js?v=163"></script>
 
 <!-- Bis v148 lag hier die Anbindung an Firebase. Seit v149 laufen Daten und Anmeldung über den
      eigenen Server (Hofbuch-Schnittstelle), siehe js/hofsync.js. -->
@@ -1664,12 +1669,12 @@ Keine Internetverbindung — Offline-Modus
     });
   }
 </script>
-<script src="js/berater.js?v=162"></script>
-<script src="js/shop.js?v=162"></script>
-<script src="js/konfigurator.js?v=162"></script>
-<script src="js/pruefung.js?v=162"></script>
-<script src="js/baumfinder.js?v=162"></script>
-<script src="js/hofsync.js?v=162"></script>
-<script src="js/auswahl.js?v=162"></script>
+<script src="js/berater.js?v=163"></script>
+<script src="js/shop.js?v=163"></script>
+<script src="js/konfigurator.js?v=163"></script>
+<script src="js/pruefung.js?v=163"></script>
+<script src="js/baumfinder.js?v=163"></script>
+<script src="js/hofsync.js?v=163"></script>
+<script src="js/auswahl.js?v=163"></script>
 </body>
 </html>

@@ -1,7 +1,8 @@
 /* ---------- Auswahlfelder: Tippknöpfe und Auswahlblatt (v160, Volkmar 20.11.2026) ----------
    Am iPhone öffnete jedes Feld mit Vorschlägen die Tastatur, die Vorschläge
    standen klein darüber. Jetzt:
-   - data-aw="knoepfe": die häufigsten Werte als Knöpfe, ein Tipp genügt.
+   - data-aw="knoepfe": das Feld zeigt nur den Wert; ein Tipp klappt die
+     häufigsten Werte als Knöpfe auf (seit v163), ein zweiter wählt.
      „andere …“ öffnet das Auswahlblatt mit allen Werten, Suche und „neu“.
    - data-aw="jahre":   wie knoepfe, aber nur die letzten drei Jahre als Knöpfe
      (dazu Werte wie „unbekannt“), ältere über „früher …“.
@@ -87,18 +88,72 @@ function awKnoepfeHtml(el){
   if(jahre) knoepfe = knoepfe.filter(o => !awIstJahr(o.wert))
     .concat(knoepfe.filter(o => awIstJahr(o.wert)).sort((a, b) => b.wert - a.wert));
   const mehr = awFrei(el) || alle.length > knoepfe.length;
-  const leer = !wert && el.dataset.awLeer ? `<span class="aw-leer">${escHtml(el.dataset.awLeer)}</span>` : '';
+  const leer = !wert && el.dataset.awLeer ? `<span class="aw-leer">leer = ${escHtml(el.dataset.awLeer)}</span>` : '';
   return knoepfe.map(o => {
     const an = wert && o.wert.toLowerCase() === wert.toLowerCase();
     return `<button type="button" class="aw-k" data-wert="${escAttr(o.wert)}"${o.extra ? ' data-aw-extra="1"' : ''} aria-pressed="${an ? 'true' : 'false'}">${escHtml(o.text)}</button>`;
   }).join('')
     + (mehr ? `<button type="button" class="aw-k aw-mehr" data-aw-mehr="1">${jahre ? 'früher …' : 'andere …'}</button>` : '')
+    /* Ohne Blatt (kurze Auswahlliste) braucht es einen eigenen Weg zum Leeren. */
+    + (!mehr && wert && awLeerErlaubt(el) ? `<button type="button" class="aw-k aw-mehr" data-aw-leeren="1" data-wert="">leeren</button>` : '')
     + leer;
+}
+/* Was das zugeklappte Feld zeigt: den Wert, sonst einen blassen Hinweis. */
+function awFeldText(el){
+  if(el.value) return { text:awTextZu(el, el.value), leer:false };
+  const leerOpt = el.tagName === 'SELECT' && Array.from(el.options).find(o => o.value === '');
+  const t = el.dataset.awLeer || el.getAttribute('placeholder')
+    || (leerOpt && leerOpt.textContent.trim() !== '–' ? leerOpt.textContent.trim() : '') || 'wählen';
+  return { text:t, leer:true };
 }
 function awAbgleichen(el){
   const box = el._awBox;
   if(box) box.innerHTML = awKnoepfeHtml(el);
+  const feld = el._awFeld;
+  if(feld){
+    const f = awFeldText(el);
+    feld.textContent = f.text;
+    feld.classList.toggle('aw-feld-leer', f.leer);
+    feld.setAttribute('aria-label', `${awTitel(el)}: ${f.leer ? 'nichts gewählt' : f.text}`);
+  }
 }
+
+/* v163 (Volkmar 20.11.2026): Alle Knöpfe offen war unübersichtlich. Das Feld
+   ist zu und zeigt nur seinen Wert; ein Tipp klappt die Knöpfe darunter auf –
+   über den folgenden Feldern, ohne das Formular zu verschieben –, die Wahl
+   klappt sie wieder zu. Immer nur ein Feld offen. */
+let _awOffen = null;
+function awZuklappen(){
+  const el = _awOffen;
+  _awOffen = null;
+  if(!el) return;
+  if(el._awBox) el._awBox.hidden = true;
+  if(el._awFeld) el._awFeld.setAttribute('aria-expanded', 'false');
+}
+function awAufklappen(el){
+  if(_awOffen === el){ awZuklappen(); return; }
+  awZuklappen();
+  const box = el._awBox, feld = el._awFeld;
+  if(!box || !feld) return;
+  /* Bezug ist das Raster bzw. die Zeile, damit die Knöpfe die volle Breite haben. */
+  const anker = el.closest('.edit-form, .pr-angaben-raster, .pr-fund-raster, .pr-zeile') || feld.parentElement;
+  anker.classList.add('aw-anker');
+  box.hidden = false;
+  feld.setAttribute('aria-expanded', 'true');
+  _awOffen = el;
+  box.style.top = `${Math.round(feld.getBoundingClientRect().bottom - anker.getBoundingClientRect().top + 4)}px`;
+  if(box.scrollIntoView) box.scrollIntoView({ block:'nearest' });
+}
+document.addEventListener('click', ev => {
+  if(_awOffen && !ev.target.closest('.aw, .aw-feld')) awZuklappen();
+});
+document.addEventListener('keydown', ev => {
+  if(ev.key === 'Escape' && _awOffen && !_awBlatt){
+    const feld = _awOffen._awFeld;
+    awZuklappen();
+    if(feld) feld.focus();
+  }
+});
 
 /* Programmatisch gesetzte Werte (Sorte füllt Obstart, Herkunft füllt Sorte …)
    sollen die Knöpfe mitziehen, ohne dass jede dieser Stellen davon weiß:
@@ -127,28 +182,33 @@ function awEinrichten(el){
     });
     return;
   }
+  const feld = document.createElement('button');
+  feld.type = 'button';
+  feld.className = 'aw-feld';
+  feld.setAttribute('aria-expanded', 'false');
   const box = document.createElement('div');
   box.className = 'aw';
+  box.hidden = true;
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', awTitel(el));
   el.classList.add('aw-versteckt');
-  el.insertAdjacentElement('afterend', box);
+  el.insertAdjacentElement('afterend', feld);
+  feld.insertAdjacentElement('afterend', box);
   el._awBox = box;
+  el._awFeld = feld;
+  feld.addEventListener('click', ev => { ev.preventDefault(); awAufklappen(el); });
   awWertBeobachten(el);
   el.addEventListener('change', () => awAbgleichen(el));
   box.addEventListener('click', ev => {
     const k = ev.target.closest('.aw-k');
     if(!k) return;
     ev.preventDefault();
-    if(k.dataset.awMehr){ awBlattOeffnen(el, k); return; }
-    /* Zweiter Tipp auf den gewählten Knopf leert das Feld – aber nur, wenn der
-       Knopf danach stehen bleibt. Ein älteres Jahr oder ein seltener Wert stünde
-       sonst nicht mehr da, und ein versehentlicher Tipp wäre nicht rückgängig zu machen. */
-    if(k.getAttribute('aria-pressed') === 'true'){
-      if(awLeerErlaubt(el) && !k.dataset.awExtra) awSetzen(el, '');
-      return;
-    }
-    awSetzen(el, k.dataset.wert);
+    if(k.dataset.awMehr){ awZuklappen(); awBlattOeffnen(el, el._awFeld); return; }
+    awZuklappen();
+    /* Der gewählte Knopf noch einmal: nur zuklappen, nichts ändern (v163).
+       Leeren geht über „leeren“ bzw. im Blatt über „Feld leeren“. */
+    if(k.getAttribute('aria-pressed') === 'true') return;
+    awSetzen(el, k.dataset.awLeeren ? '' : k.dataset.wert);
   });
   awAbgleichen(el);
 }
